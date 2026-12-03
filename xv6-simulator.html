@@ -1,0 +1,1496 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>xv6 Interactive Simulator — Ôn tập Lab 1, 2, 3</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    :root {
+      --background: #f8fafc;
+      --content: #f1f5f9;
+      --card: #ffffff;
+      --sidebar: #f8fafc;
+      --border: #cbd5e1;
+      --card-border: #e2e8f0;
+      --foreground: #0f172a;
+      --muted-foreground: #475569;
+      --code-foreground: #0369a1;
+      --primary: #2563eb;
+      --primary-foreground: #ffffff;
+      --secondary: #e2e8f0;
+      --secondary-foreground: #0f172a;
+      --accent: #7c3aed;
+      --link: #2563eb;
+      --success: #15803d;
+      --warning: #b45309;
+      --error: #dc2626;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #0b1120;
+        --content: #111827;
+        --card: #1e293b;
+        --sidebar: #0f172a;
+        --border: #334155;
+        --card-border: #334155;
+        --foreground: #f1f5f9;
+        --muted-foreground: #94a3b8;
+        --code-foreground: #38bdf8;
+        --primary: #3b82f6;
+        --primary-foreground: #ffffff;
+        --secondary: #334155;
+        --secondary-foreground: #f1f5f9;
+        --accent: #a78bfa;
+        --link: #60a5fa;
+        --success: #4ade80;
+        --warning: #fbbf24;
+        --error: #f87171;
+      }
+    }
+    body { font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-0 m-0 text-sm">
+  <div class="max-w-7xl mx-auto px-3 sm:px-6 py-4 space-y-4 min-w-0">
+
+    <!-- Header -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div class="min-w-0">
+        <div class="flex flex-wrap items-center gap-2">
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight">xv6-riscv Interactive Simulator</h1>
+          <span class="px-2 py-0.5 rounded-full text-xs font-medium bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)]">FIT HCMUS · Lab 1–3</span>
+        </div>
+        <p class="text-xs text-[var(--muted-foreground)] mt-1">Mô phỏng luồng thực thi, thanh ghi, khóa đồng bộ &amp; bảng trang Sv39 khớp từng dòng code bài nộp + công tắc "What-if".</p>
+      </div>
+      <div id="quizBadge" class="text-xs px-3 py-1.5 rounded-lg bg-[var(--content)] border border-[var(--border)] font-mono shrink-0">
+        Sẵn sàng: <span id="hdrMastered" class="font-bold text-[var(--primary)]">0</span>/24 câu
+      </div>
+    </header>
+
+    <!-- Navigation Tabs -->
+    <nav class="flex gap-1.5 overflow-x-auto whitespace-nowrap pb-1 border-b border-[var(--border)]" aria-label="Tabs">
+      <button onclick="switchTab('lab1')" id="tab-lab1" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition border border-transparent cursor-pointer">
+        Lab 1 · Pipe, FD &amp; FS
+      </button>
+      <button onclick="switchTab('lab2')" id="tab-lab2" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition border border-transparent cursor-pointer">
+        Lab 2 · Trap, Trace &amp; ptree
+      </button>
+      <button onclick="switchTab('lab3')" id="tab-lab3" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition border border-transparent cursor-pointer">
+        Lab 3 · Sv39, USYSCALL &amp; pgaccess
+      </button>
+      <button onclick="switchTab('quiz')" id="tab-quiz" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition border border-transparent cursor-pointer">
+        Luyện Vấn Đáp (24 câu)
+      </button>
+    </nav>
+
+    <!-- ==================== TAB 1: LAB 1 ==================== -->
+    <section id="panel-lab1" class="tab-panel space-y-5 min-w-0">
+
+      <!-- 1.1 primes pipeline -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-4">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 border-b border-[var(--border)] pb-3">
+          <div>
+            <h2 class="text-base font-bold">1.1. Mô phỏng Pipeline <code class="text-[var(--code-foreground)]">user/primes.c</code></h2>
+            <p class="text-xs text-[var(--muted-foreground)]">Quan sát cơ chế đóng FD (0..5), truyền EOF qua <code class="text-[var(--code-foreground)]">pipeclose()</code> và áp lực lên trần <code class="text-[var(--code-foreground)]">NPROC = 64</code>.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <label class="flex items-center gap-1.5 text-[var(--muted-foreground)]">
+              Giới hạn N:
+              <select id="primesLimit" onchange="resetPrimes()" class="bg-[var(--content)] border border-[var(--border)] rounded-md px-2 py-1 text-[var(--foreground)]">
+                <option value="20">20 (8 primes)</option>
+                <option value="50">50 (15 primes)</option>
+                <option value="100">100 (25 primes)</option>
+                <option value="280" selected>280 (59 primes · mặc định)</option>
+                <option value="290">290 (61 primes · tràn NPROC!)</option>
+              </select>
+            </label>
+            <button onclick="stepPrimes()" class="px-3 py-1.5 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-medium cursor-pointer">Bước tiếp (Step)</button>
+            <button onclick="togglePlayPrimes()" id="primesPlayBtn" class="px-3 py-1.5 rounded-md bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] font-medium cursor-pointer">Tự động</button>
+            <button onclick="resetPrimes()" class="px-3 py-1.5 rounded-md bg-[var(--content)] border border-[var(--border)] font-medium cursor-pointer">Đặt lại</button>
+          </div>
+        </div>
+
+        <!-- What-if toggles -->
+        <div class="bg-[var(--content)] border border-[var(--border)] rounded-lg p-3 space-y-2">
+          <div class="text-xs font-semibold text-[var(--muted-foreground)] uppercase tracking-wide">Công tắc "What-if" (Bật để thử làm hỏng code thật)</div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs">
+            <label class="flex items-start gap-2 p-2 rounded-md bg-[var(--card)] border border-[var(--border)] cursor-pointer">
+              <input type="checkbox" id="wifClosePLeft1" onchange="resetPrimes()" class="mt-0.5 accent-[var(--error)]" />
+              <span><b>Quên <code>close(p_left[1])</code></b> (dòng 7)<br/><span class="text-[var(--muted-foreground)]">Con vẫn giữ ref đầu ghi → <code>writeopen=1</code> mãi</span></span>
+            </label>
+            <label class="flex items-start gap-2 p-2 rounded-md bg-[var(--card)] border border-[var(--border)] cursor-pointer">
+              <input type="checkbox" id="wifClosePLeft0" onchange="resetPrimes()" class="mt-0.5 accent-[var(--error)]" />
+              <span><b>Quên <code>close(p_left[0])</code> ở con</b> (dòng 30)<br/><span class="text-[var(--muted-foreground)]">Mỗi tầng rò rỉ 1 FD → đụng trần <code>NOFILE=16</code></span></span>
+            </label>
+            <label class="flex items-start gap-2 p-2 rounded-md bg-[var(--card)] border border-[var(--border)] cursor-pointer">
+              <input type="checkbox" id="wifWaitOrder" onchange="resetPrimes()" class="mt-0.5 accent-[var(--error)]" />
+              <span><b>Đảo <code>wait(0)</code> lên trước <code>close(p_right[1])</code></b> (dòng 42-43)<br/><span class="text-[var(--muted-foreground)]">Cha đợi con thoát, con đợi cha đóng pipe</span></span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Kernel Resource Meters -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+          <div class="p-3 rounded-lg bg-[var(--content)] border border-[var(--border)] space-y-1.5">
+            <div class="flex justify-between"><span>Tiến trình sống (<code>NPROC</code>)</span><span id="primesProcLabel" class="font-mono font-bold">2 / 64</span></div>
+            <div class="w-full h-2 rounded-full bg-[var(--card)] overflow-hidden border border-[var(--border)]"><div id="primesProcBar" class="h-full bg-[var(--primary)] transition-all" style="width: 3%"></div></div>
+            <div class="text-[var(--muted-foreground)]">Gồm <code>init</code> + <code>sh</code> + pipeline đang chờ <code>wait(0)</code></div>
+          </div>
+          <div class="p-3 rounded-lg bg-[var(--content)] border border-[var(--border)] space-y-1.5">
+            <div class="flex justify-between"><span>Max FD / tiến trình (<code>NOFILE</code>)</span><span id="primesFdLabel" class="font-mono font-bold">3 / 16</span></div>
+            <div class="w-full h-2 rounded-full bg-[var(--card)] overflow-hidden border border-[var(--border)]"><div id="primesFdBar" class="h-full bg-[var(--success)] transition-all" style="width: 19%"></div></div>
+            <div class="text-[var(--muted-foreground)]">Đóng đúng: tối đa FD <code>0..5</code> (6/16)</div>
+          </div>
+          <div class="p-3 rounded-lg bg-[var(--content)] border border-[var(--border)] space-y-1.5">
+            <div class="flex justify-between"><span>Tổng file hệ thống (<code>NFILE</code>)</span><span id="primesNfileLabel" class="font-mono font-bold">3 / 100</span></div>
+            <div class="w-full h-2 rounded-full bg-[var(--card)] overflow-hidden border border-[var(--border)]"><div id="primesNfileBar" class="h-full bg-[var(--accent)] transition-all" style="width: 3%"></div></div>
+            <div class="text-[var(--muted-foreground)]">3 console dùng chung + các pipe đang mở</div>
+          </div>
+        </div>
+
+        <!-- Pipeline chain & Status -->
+        <div id="primesAlert" class="hidden p-3 rounded-lg border text-xs font-medium"></div>
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-3">
+          <div class="lg:col-span-2 bg-[var(--content)] border border-[var(--border)] rounded-lg p-3 space-y-2 min-w-0">
+            <div class="flex justify-between items-center text-xs font-semibold">
+              <span>Chuỗi tiến trình Pipeline (Cuộn ngang nếu dài)</span>
+              <span id="primesStepBadge" class="font-mono text-[var(--muted-foreground)]">Bước 0</span>
+            </div>
+            <div id="primesChain" class="flex gap-2 overflow-x-auto pb-2 items-stretch"></div>
+          </div>
+          <div class="bg-[var(--content)] border border-[var(--border)] rounded-lg p-3 space-y-2 flex flex-col min-w-0">
+            <div class="text-xs font-semibold">Output &amp; Giải thích dòng code</div>
+            <div id="primesCodeNote" class="text-xs p-2 rounded bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)]">Nhấn <b>Bước tiếp</b> để khởi tạo pipe ở <code>main()</code>.</div>
+            <div id="primesOutput" class="font-mono text-xs p-2 rounded bg-[var(--card)] border border-[var(--border)] h-36 overflow-y-auto whitespace-pre-wrap text-[var(--code-foreground)]">$ primes</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 1.2 tree vs du -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-[var(--border)] pb-3">
+          <div>
+            <h2 class="text-base font-bold">1.2. So sánh Kiến trúc Đệ quy: <code class="text-[var(--code-foreground)]">tree.c</code> vs <code class="text-[var(--code-foreground)]">du.c</code></h2>
+            <p class="text-xs text-[var(--muted-foreground)]">Kéo thanh độ sâu thư mục để thấy sự đối lập giữa "đóng <code>fd</code> trước đệ quy + heap" (<code>tree</code>) và "giữ <code>fd</code> + stack 512B" (<code>du</code>).</p>
+          </div>
+          <label class="flex items-center gap-2 text-xs shrink-0">
+            Độ sâu cây: <strong id="depthVal" class="font-mono text-[var(--primary)]">6</strong> tầng
+            <input type="range" id="depthSlider" min="1" max="20" value="6" oninput="renderTreeVsDu()" class="accent-[var(--primary)]" />
+          </label>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+          <div id="treeCard" class="p-3.5 rounded-lg bg-[var(--content)] border border-[var(--border)] space-y-2">
+            <div class="flex justify-between items-center">
+              <span class="font-bold text-sm">user/tree.c (Quang)</span>
+              <span id="treeStatusBadge" class="px-2 py-0.5 rounded-full font-medium bg-[var(--secondary)] text-[var(--success)]">An toàn</span>
+            </div>
+            <ul class="space-y-1 text-[var(--muted-foreground)]">
+              <li>• Đọc hết <code>st.size</code> vào <b>Heap (<code>malloc</code>)</b> rồi <b><code>close(fd)</code> NGAY dòng 50</b> trước khi đệ quy.</li>
+              <li>• Số FD đang mở đồng thời: <b id="treeFdCount" class="font-mono text-[var(--foreground)]">4 / 16</b> (3 console + tối đa 1 ở frame hiện tại).</li>
+              <li>• Chuỗi nhánh UTF-8 <code>"│   "</code> dài 7B (3B + 3 space + <code>'\0'</code>) → <code>malloc(strlen(prefix) + 8)</code> an toàn.</li>
+              <li>• Gặp tên dài 14 ký tự: <code>getname()</code> copy <code>DIRSIZ</code> rồi đặt <code>dst[14] = 0</code>.</li>
+            </ul>
+          </div>
+
+          <div id="duCard" class="p-3.5 rounded-lg bg-[var(--content)] border border-[var(--border)] space-y-2">
+            <div class="flex justify-between items-center">
+              <span class="font-bold text-sm">user/du.c (Minh)</span>
+              <span id="duStatusBadge" class="px-2 py-0.5 rounded-full font-medium">An toàn</span>
+            </div>
+            <ul class="space-y-1 text-[var(--muted-foreground)]">
+              <li>• Giữ <code>int f = open(path, 0)</code> <b>suốt vòng đệ quy</b>, tới dòng 68 mới <code>close(f)</code>.</li>
+              <li>• Số FD mở ở tầng <span class="duDepthTxt">6</span>: <b id="duFdCount" class="font-mono">9 / 16</b> (<span id="duFdWarn"></span>).</li>
+              <li>• Stack mỗi tầng giữ <code>char buffer[512]</code> (~560B/frame) → <b id="duStackCount" class="font-mono">3360 / 8192 B</b> (<code>USERSTACK=2</code>).</li>
+              <li>• Sai khác với <code>Report_1</code> mục 3.3: <b>chỉ <code>du.c</code></b> check <code>sizeof(buffer)</code>; <code>tree.c</code> dùng <code>malloc</code> động!</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- 1.3 diff nextline -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-[var(--border)] pb-3">
+          <div>
+            <h2 class="text-base font-bold">1.3. Máy trạng thái <code class="text-[var(--code-foreground)]">nextline()</code> trong <code class="text-[var(--code-foreground)]">user/diff.c</code></h2>
+            <p class="text-xs text-[var(--muted-foreground)]">Vì <code>echo</code> và <code>sh</code> của xv6 không xử lý <code>-e</code>, dấu <code>"</code> hay <code>\n</code>, <code>nextline()</code> tự phân tách dòng logic.</p>
+          </div>
+          <div class="flex flex-wrap gap-1.5 text-xs">
+            <button onclick="setDiffPreset('echo')" class="px-2.5 py-1 rounded bg-[var(--content)] border border-[var(--border)] cursor-pointer">Preset: <code>echo -e</code></button>
+            <button onclick="setDiffPreset('blank')" class="px-2.5 py-1 rounded bg-[var(--content)] border border-[var(--border)] cursor-pointer">Preset: Dòng trống (<code>got</code>)</button>
+            <button onclick="setDiffPreset('trailing')" class="px-2.5 py-1 rounded bg-[var(--content)] border border-[var(--border)] cursor-pointer">Preset: Dư <code>\n</code> cuối</button>
+          </div>
+        </div>
+        <div class="flex flex-col sm:flex-row gap-2">
+          <textarea id="diffInput" rows="2" class="flex-1 font-mono text-xs p-2 rounded-lg bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)]">-e "apple\nbanana\ncarrot"</textarea>
+          <button onclick="runDiffSim()" class="px-4 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold shrink-0 cursor-pointer">Chạy nextline()</button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left border-collapse">
+            <thead>
+              <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
+                <th class="py-1.5 pr-3">Lần gọi</th>
+                <th class="py-1.5 pr-3"><code>got</code></th>
+                <th class="py-1.5 pr-3"><code>s-&gt;esc</code></th>
+                <th class="py-1.5 pr-3">Chuỗi <code>out</code> trả về</th>
+                <th class="py-1.5 pr-3">Return len</th>
+                <th class="py-1.5"><code>s-&gt;p</code> sau bước</th>
+              </tr>
+            </thead>
+            <tbody id="diffTableBody" class="font-mono"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: LAB 2 ==================== -->
+    <section id="panel-lab2" class="tab-panel hidden space-y-5 min-w-0">
+
+      <!-- 2.1 Syscall + Trap + Trace -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-4">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 border-b border-[var(--border)] pb-3">
+          <div>
+            <h2 class="text-base font-bold">2.1. Đường đi System Call (<code class="text-[var(--code-foreground)]">ecall → trapframe → syscall()</code>) &amp; <code class="text-[var(--code-foreground)]">trace_mask</code></h2>
+            <p class="text-xs text-[var(--muted-foreground)]">Mô phỏng chính xác dòng 171-183 của <code>kernel/syscall.c</code> và cơ chế <code>epc += 4</code> trong <code>usertrap()</code>.</p>
+          </div>
+          <div class="flex flex-wrap gap-2 text-xs">
+            <button onclick="stepTrap()" class="px-3 py-1.5 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-medium cursor-pointer">Bước tiếp (Step)</button>
+            <button onclick="runAllTrap()" class="px-3 py-1.5 rounded-md bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] font-medium cursor-pointer">Chạy hết 6 bước</button>
+            <button onclick="resetTrap()" class="px-3 py-1.5 rounded-md bg-[var(--content)] border border-[var(--border)] font-medium cursor-pointer">Đặt lại</button>
+          </div>
+        </div>
+
+        <!-- Controls: Syscall & Mask -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 text-xs">
+          <div class="p-3 rounded-lg bg-[var(--content)] border border-[var(--border)] space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <label class="font-semibold">Syscall đang gọi:
+                <select id="trapSyscall" onchange="resetTrap()" class="ml-1 bg-[var(--card)] border border-[var(--border)] rounded px-2 py-1">
+                  <option value="5">SYS_read (5) → trả 1023</option>
+                  <option value="16">SYS_write (16) → trả 14</option>
+                  <option value="1">SYS_fork (1) → cha nhận PID 4, con a0=0</option>
+                  <option value="7">SYS_exec (7) → trả argc=3 (giữ struct proc)</option>
+                  <option value="22">SYS_trace (22) → ghi mask, trả 0</option>
+                  <option value="23">SYS_sysinfo (23) → copyout, trả 0</option>
+                  <option value="24">SYS_ptree (24) → trả n=4</option>
+                  <option value="2">SYS_exit (2) → gọi sched(), KHÔNG return!</option>
+                </select>
+              </label>
+              <label class="font-semibold"><code>trace_mask</code> (thập phân):
+                <input id="trapMaskInput" type="number" value="32" oninput="onMaskInputChange()" class="ml-1 w-28 font-mono bg-[var(--card)] border border-[var(--border)] rounded px-2 py-1" />
+              </label>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <button onclick="applyTrapPreset(32, 5)" class="px-2 py-1 rounded bg-[var(--card)] border border-[var(--border)] cursor-pointer"><code>trace 32</code> + <code>read</code></button>
+              <button onclick="applyTrapPreset(2147483647, 22)" class="px-2 py-1 rounded bg-[var(--card)] border border-[var(--border)] cursor-pointer"><code>trace 2147483647</code> + <code>trace</code></button>
+              <button onclick="applyTrapPreset(2, 1)" class="px-2 py-1 rounded bg-[var(--card)] border border-[var(--border)] cursor-pointer"><code>trace 2</code> + <code>fork</code></button>
+              <button onclick="applyTrapPreset(2147483647, 2)" class="px-2 py-1 rounded bg-[var(--card)] border border-[var(--border)] cursor-pointer">Thử <code>trace</code> lệnh <code>exit(2)</code>!</button>
+            </div>
+            <div class="flex flex-wrap gap-1" id="maskBitChips"></div>
+          </div>
+
+          <div class="p-3 rounded-lg bg-[var(--content)] border border-[var(--border)] space-y-2">
+            <div class="font-semibold text-[var(--muted-foreground)] uppercase">Công tắc "What-if"</div>
+            <label class="flex items-start gap-2 p-2 rounded bg-[var(--card)] border border-[var(--border)] cursor-pointer">
+              <input type="checkbox" id="wifForgetEpc4" onchange="resetTrap()" class="mt-0.5 accent-[var(--error)]" />
+              <span><b>Quên <code>p-&gt;trapframe-&gt;epc += 4</code> trong <code>usertrap()</code></b><br/><span class="text-[var(--muted-foreground)]"><code>sret</code> quay lại đúng lệnh <code>ecall</code> → lặp vô tận!</span></span>
+            </label>
+            <label class="flex items-start gap-2 p-2 rounded bg-[var(--card)] border border-[var(--border)] cursor-pointer">
+              <input type="checkbox" id="wifForgetForkMask" onchange="resetTrap()" class="mt-0.5 accent-[var(--error)]" />
+              <span><b>Quên <code>np-&gt;trace_mask = p-&gt;trace_mask</code> trong <code>fork()</code></b><br/><span class="text-[var(--muted-foreground)]">Tiến trình con bị <code>trace_mask = 0</code> → trượt test <code>forkforkfork</code></span></span>
+            </label>
+          </div>
+        </div>
+
+        <!-- 6-step visual flow + Registers -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-xs" id="trapStepsGrid"></div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 text-xs">
+          <div class="p-3 rounded-lg bg-[var(--content)] border border-[var(--border)] space-y-2">
+            <div class="font-semibold">Trạng thái Thanh ghi &amp; <code>p-&gt;trapframe</code></div>
+            <div id="trapRegView" class="grid grid-cols-2 sm:grid-cols-3 gap-2 font-mono"></div>
+          </div>
+          <div class="p-3 rounded-lg bg-[var(--content)] border border-[var(--border)] space-y-2">
+            <div class="font-semibold">Diễn giải &amp; Console Output</div>
+            <div id="trapExplain" class="p-2 rounded bg-[var(--card)] border border-[var(--border)] min-h-[3.5rem]"></div>
+            <div id="trapConsole" class="font-mono p-2 rounded bg-[var(--card)] border border-[var(--border)] text-[var(--code-foreground)]">$ </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2.2 get_ptree locking & TOCTOU -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-4">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 border-b border-[var(--border)] pb-3">
+          <div>
+            <h2 class="text-base font-bold">2.2. Thứ tự khóa &amp; Chốt chặn TOCTOU trong <code class="text-[var(--code-foreground)]">get_ptree()</code> + <code class="text-[var(--code-foreground)]">pstree.c</code></h2>
+            <p class="text-xs text-[var(--muted-foreground)]">Kiểm tra <code>wait_lock → p-&gt;lock</code>, nhả khóa trước <code>copyout()</code>, và chốt chặn <code>written &gt;= max</code> ở <code>kernel/proc.c:765</code>.</p>
+          </div>
+          <button onclick="runPtreeSim()" class="px-3.5 py-1.5 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold shrink-0 cursor-pointer">Chạy get_ptree() &amp; pstree</button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+          <label class="p-2.5 rounded-lg bg-[var(--content)] border border-[var(--border)] flex flex-col gap-1">
+            <span class="font-semibold">Tham số <code>max</code> (hiện có 4 tiến trình):</span>
+            <select id="ptreeMax" onchange="runPtreeSim()" class="bg-[var(--card)] border border-[var(--border)] rounded px-2 py-1">
+              <option value="64" selected>max = 64 (hợp lệ)</option>
+              <option value="4">max = 4 (vừa khít 4 tiến trình)</option>
+              <option value="2">max = 2 (count &gt; max → lỗi Pha 1)</option>
+              <option value="0">max = 0 (biên không hợp lệ → -1)</option>
+            </select>
+          </label>
+          <label class="p-2.5 rounded-lg bg-[var(--content)] border border-[var(--border)] flex flex-col gap-1">
+            <span class="font-semibold">Tham số <code>buf_addr</code>:</span>
+            <select id="ptreeAddr" onchange="runPtreeSim()" class="bg-[var(--card)] border border-[var(--border)] rounded px-2 py-1">
+              <option value="valid" selected>0x2000 (User heap hợp lệ, PTE_U|PTE_W)</option>
+              <option value="null">0x0 (NULL → bắt sớm ở đầu hàm)</option>
+              <option value="bad">0xeaeb0b5b00002f5e (&gt;= MAXVA → copyout trả -1)</option>
+            </select>
+          </label>
+          <div class="p-2.5 rounded-lg bg-[var(--content)] border border-[var(--border)] space-y-1.5">
+            <div class="font-semibold text-[var(--muted-foreground)]">Công tắc "What-if":</div>
+            <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="wifDeadlockOrder" onchange="runPtreeSim()" class="accent-[var(--error)]" /> Đảo khóa (<code>p-&gt;lock</code> trước <code>wait_lock</code>)</label>
+            <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="wifToctou" onchange="runPtreeSim()" class="accent-[var(--warning)]" /> CPU khác <code>fork()</code> giữa Pha 1 &amp; Pha 2</label>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 text-xs">
+          <div class="p-3 rounded-lg bg-[var(--content)] border border-[var(--border)] space-y-2">
+            <div class="font-semibold">Nhật ký thực thi Kernel (<code class="text-[var(--code-foreground)]">get_ptree</code>)</div>
+            <div id="ptreeKernelLog" class="space-y-1 font-mono whitespace-pre-wrap"></div>
+          </div>
+          <div class="p-3 rounded-lg bg-[var(--content)] border border-[var(--border)] space-y-2">
+            <div class="flex justify-between items-center">
+              <span class="font-semibold">Kết quả DFS của <code class="text-[var(--code-foreground)]">user/pstree.c</code></span>
+              <span class="text-[var(--muted-foreground)]"><code>state</code>: 2=SLEEP, 4=RUN</span>
+            </div>
+            <pre id="ptreeUserOut" class="font-mono p-2.5 rounded bg-[var(--card)] border border-[var(--border)] text-[var(--code-foreground)] overflow-x-auto"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: LAB 3 ==================== -->
+    <section id="panel-lab3" class="tab-panel hidden space-y-5 min-w-0">
+
+      <!-- 3.1 Sv39 + 7 leaf pages -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-4">
+        <div class="border-b border-[var(--border)] pb-3">
+          <h2 class="text-base font-bold">3.1. Bộ Giải mã Địa chỉ ảo RISC-V Sv39 &amp; 7 Trang lá của <code class="text-[var(--code-foreground)]">init</code> (<code class="text-[var(--code-foreground)]">vmprint()</code>)</h2>
+          <p class="text-xs text-[var(--muted-foreground)]">Chọn 1 trong 7 trang lá từ bài 4.2 (hoặc nhập VA hex bất kỳ) để tách 9-9-9-12 bit và kiểm tra quyền truy cập phần cứng.</p>
+        </div>
+
+        <!-- Preset buttons -->
+        <div class="flex flex-wrap gap-1.5 text-xs">
+          <button onclick="selectSv39Preset('0x0000000000', 0x1b, '0.0.0: Đoạn mã .text của init')" class="px-2.5 py-1 rounded bg-[var(--content)] border border-[var(--border)] cursor-pointer"><code>0.0.0</code> .text (0x1b)</button>
+          <button onclick="selectSv39Preset('0x0000001000', 0x17, '0.0.1: Đoạn dữ liệu .data/.bss')" class="px-2.5 py-1 rounded bg-[var(--content)] border border-[var(--border)] cursor-pointer"><code>0.0.1</code> .data (0x17)</button>
+          <button onclick="selectSv39Preset('0x0000002000', 0x07, '0.0.2: Stack Guard Page (TẮT PTE_U!)')" class="px-2.5 py-1 rounded bg-[var(--content)] border border-[var(--border)] cursor-pointer"><code>0.0.2</code> Guard (0x07)</button>
+          <button onclick="selectSv39Preset('0x0000003000', 0x17, '0.0.3: User Stack của init')" class="px-2.5 py-1 rounded bg-[var(--content)] border border-[var(--border)] cursor-pointer"><code>0.0.3</code> Stack (0x17)</button>
+          <button onclick="selectSv39Preset('0x3fffffd000', 0x13, '255.511.509: USYSCALL (Bài 4.1 - Chỉ đọc ở U-mode)')" class="px-2.5 py-1 rounded bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer"><code>255.511.509</code> USYSCALL (0x13)</button>
+          <button onclick="selectSv39Preset('0x3fffffe000', 0x07, '255.511.510: TRAPFRAME (Chỉ S-mode đọc/ghi)')" class="px-2.5 py-1 rounded bg-[var(--content)] border border-[var(--border)] cursor-pointer"><code>255.511.510</code> TRAPFRAME (0x07)</button>
+          <button onclick="selectSv39Preset('0x3ffffff000', 0x0b, '255.511.511: TRAMPOLINE (Chỉ S-mode đọc/thực thi)')" class="px-2.5 py-1 rounded bg-[var(--content)] border border-[var(--border)] cursor-pointer"><code>255.511.511</code> TRAMPOLINE (0x0b)</button>
+          <button onclick="selectSv39Preset('0x4000000000', 0x00, 'VA == MAXVA (1L << 38): Vượt giới hạn -> walk() panic!')" class="px-2.5 py-1 rounded bg-[var(--content)] border border-[var(--error)] text-[var(--error)] cursor-pointer"><code>MAXVA</code> (panic walk)</button>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-3 text-xs">
+          <label class="p-2.5 rounded-lg bg-[var(--content)] border border-[var(--border)] flex flex-col gap-1">
+            <span class="font-semibold">Địa chỉ ảo <code>VA</code> (Hex):</span>
+            <input id="sv39VaInput" type="text" value="0x3fffffd000" oninput="updateSv39()" class="font-mono bg-[var(--card)] border border-[var(--border)] rounded px-2 py-1" />
+          </label>
+          <div class="p-2.5 rounded-lg bg-[var(--content)] border border-[var(--border)] space-y-1">
+            <div class="font-semibold">Cờ PTE (bật/tắt thử để xem MMU phản ứng):</div>
+            <div class="flex flex-wrap gap-2 font-mono" id="sv39FlagCheckboxes"></div>
+          </div>
+          <div class="p-2.5 rounded-lg bg-[var(--content)] border border-[var(--border)] space-y-1.5">
+            <div class="font-semibold">Kiểm thử truy cập Phần cứng MMU:</div>
+            <div class="flex gap-2">
+              <select id="mmuMode" onchange="updateSv39()" class="bg-[var(--card)] border border-[var(--border)] rounded px-2 py-1">
+                <option value="U">U-mode (User)</option>
+                <option value="S">S-mode (Kernel)</option>
+              </select>
+              <select id="mmuOp" onchange="updateSv39()" class="bg-[var(--card)] border border-[var(--border)] rounded px-2 py-1">
+                <option value="R">Đọc (Load)</option>
+                <option value="W">Ghi (Store)</option>
+                <option value="X">Thực thi (Exec)</option>
+              </select>
+            </div>
+            <div id="mmuResult" class="font-semibold"></div>
+          </div>
+        </div>
+
+        <!-- Bit breakdown -->
+        <div id="sv39Breakdown" class="grid grid-cols-2 sm:grid-cols-5 gap-2 font-mono text-xs"></div>
+        <div id="sv39Note" class="text-xs p-2.5 rounded-lg bg-[var(--content)] border border-[var(--border)] text-[var(--muted-foreground)]"></div>
+      </div>
+
+      <!-- 3.2 USYSCALL Lifecycle -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-4">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 border-b border-[var(--border)] pb-3">
+          <div>
+            <h2 class="text-base font-bold">3.2. Vòng đời Trang <code class="text-[var(--code-foreground)]">p-&gt;usyscall</code> (Bài 4.1)</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">Bấm tuần tự 5 giai đoạn từ lúc sinh tiến trình đến khi giải phóng — bật công tắc để thấy vì sao <code>do_free = 0</code> là bắt buộc.</p>
+          </div>
+          <div class="flex flex-wrap gap-1.5 text-xs">
+            <button onclick="setUsysStep(1)" class="usys-btn px-2.5 py-1 rounded border border-[var(--border)] cursor-pointer">1. allocproc()</button>
+            <button onclick="setUsysStep(2)" class="usys-btn px-2.5 py-1 rounded border border-[var(--border)] cursor-pointer">2. proc_pagetable()</button>
+            <button onclick="setUsysStep(3)" class="usys-btn px-2.5 py-1 rounded border border-[var(--border)] cursor-pointer">3. ugetpid()</button>
+            <button onclick="setUsysStep(4)" class="usys-btn px-2.5 py-1 rounded border border-[var(--border)] cursor-pointer">4. exec()</button>
+            <button onclick="setUsysStep(5)" class="usys-btn px-2.5 py-1 rounded border border-[var(--border)] cursor-pointer">5. freeproc()</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs bg-[var(--content)] border border-[var(--border)] rounded-lg p-3">
+          <label class="flex items-start gap-2 cursor-pointer">
+            <input type="checkbox" id="wifDoFree1" onchange="renderUsyscall()" class="mt-0.5 accent-[var(--error)]" />
+            <span><b>Truyền <code>do_free = 1</code></b> trong <code>proc_freepagetable()</code><br/><span class="text-[var(--muted-foreground)]">Gây Use-After-Free ở <code>exec()</code> &amp; Double-free ở <code>freeproc()</code></span></span>
+          </label>
+          <label class="flex items-start gap-2 cursor-pointer">
+            <input type="checkbox" id="wifNoUnmap" onchange="renderUsyscall()" class="mt-0.5 accent-[var(--error)]" />
+            <span><b>Quên <code>uvmunmap(USYSCALL)</code></b> trước <code>uvmfree()</code><br/><span class="text-[var(--muted-foreground)]"><code>freewalk()</code> gặp lá còn <code>PTE_V</code> → <code>panic("freewalk: leaf")</code></span></span>
+          </label>
+          <label class="flex items-start gap-2 cursor-pointer">
+            <input type="checkbox" id="wifNoPteU" onchange="renderUsyscall()" class="mt-0.5 accent-[var(--error)]" />
+            <span><b>Thiếu bit <code>PTE_U</code></b> khi map <code>USYSCALL</code><br/><span class="text-[var(--muted-foreground)]">U-mode gọi <code>ugetpid()</code> bị <code>scause = 13</code></span></span>
+          </label>
+        </div>
+
+        <div id="usysView" class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs"></div>
+      </div>
+
+      <!-- 3.3 pgaccess Lab -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-4">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 border-b border-[var(--border)] pb-3">
+          <div>
+            <h2 class="text-base font-bold">3.3. Phòng thí nghiệm <code class="text-[var(--code-foreground)]">sys_pgaccess()</code>: Bit <code class="text-[var(--code-foreground)]">PTE_A</code> &amp; Đồng bộ TLB</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">Nhấp vào các ô trang <code>0..31</code> để mô phỏng user đọc/ghi trang đó, sau đó bấm <b>Gọi sys_pgaccess()</b>.</p>
+          </div>
+          <div class="flex flex-wrap gap-1.5 text-xs">
+            <button onclick="presetPgAccess('malloc')" class="px-2.5 py-1 rounded bg-[var(--content)] border border-[var(--border)] cursor-pointer">1. Giả lập sau malloc()</button>
+            <button onclick="presetPgAccess('test')" class="px-2.5 py-1 rounded bg-[var(--content)] border border-[var(--border)] cursor-pointer">2. Chạm trang 1, 2, 30</button>
+            <button onclick="callPgAccess()" class="px-3 py-1 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold cursor-pointer">Gọi sys_pgaccess(buf, 32, &amp;abits)</button>
+            <button onclick="presetPgAccess('clear')" class="px-2.5 py-1 rounded bg-[var(--content)] border border-[var(--border)] cursor-pointer">Reset 32 trang</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs bg-[var(--content)] border border-[var(--border)] rounded-lg p-3">
+          <label class="flex items-start gap-2 cursor-pointer">
+            <input type="checkbox" id="wifNoSfence" class="mt-0.5 accent-[var(--error)]" />
+            <span><b>Quên gọi <code>sfence_vma()</code></b> sau vòng lặp (dòng 100)<br/><span class="text-[var(--muted-foreground)]">TLB giữ bản dịch cũ → nếu trang vẫn nằm trong TLB, lần chạm kế có thể bị TLB hit và KHÔNG bật lại <code>PTE_A</code>!</span></span>
+          </label>
+          <label class="flex items-start gap-2 cursor-pointer">
+            <input type="checkbox" id="wifNoClearPteA" class="mt-0.5 accent-[var(--error)]" />
+            <span><b>Quên <code>*pte &amp;= ~PTE_A</code></b> (dòng 97)<br/><span class="text-[var(--muted-foreground)]">Bit <code>PTE_A</code> kẹt bằng 1 mãi qua các lần gọi sau</span></span>
+          </label>
+        </div>
+
+        <div id="pgGrid" class="grid grid-cols-4 sm:grid-cols-8 gap-1.5 text-xs"></div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 text-xs">
+          <div class="p-3 rounded-lg bg-[var(--content)] border border-[var(--border)] space-y-1.5 font-mono">
+            <div class="font-sans font-semibold">Kết quả <code>unsigned int abits</code> (32-bit, dùng <code>1U &lt;&lt; i</code>):</div>
+            <div>Hex: <span id="pgMaskHex" class="font-bold text-[var(--primary)]">0x00000000</span></div>
+            <div>Binary (31..0): <span id="pgMaskBin" class="break-all">00000000 00000000 00000000 00000000</span></div>
+            <div>Trang phát hiện: <span id="pgMaskList">(Chưa gọi)</span></div>
+          </div>
+          <div class="p-3 rounded-lg bg-[var(--content)] border border-[var(--border)] space-y-1">
+            <div class="font-semibold">Diễn giải phần cứng &amp; Kernel:</div>
+            <div id="pgLog" class="text-[var(--muted-foreground)]">Nhấp các trang ở trên (hoặc bấm "Giả lập sau malloc()" rồi gọi <code>sys_pgaccess()</code> lần 1 để xóa bit rác, chạm trang 1, 2, 30 rồi gọi lần 2).</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: QUIZ ==================== -->
+    <section id="panel-quiz" class="tab-panel hidden space-y-4 min-w-0">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-[var(--border)] pb-3">
+          <div>
+            <h2 class="text-base font-bold">Luyện Phản Xạ Vấn Đáp Ngẫu Nhiên (24 câu trọng tâm)</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">Tự trả lời thành tiếng trước khi bấm "Hiện đáp án", sau đó tự đánh dấu tiến độ.</p>
+          </div>
+          <div class="flex flex-wrap gap-1.5 text-xs">
+            <button onclick="setQuizFilter('ALL')" class="qfilter px-2.5 py-1 rounded border border-[var(--border)] cursor-pointer" data-f="ALL">Tất cả (24)</button>
+            <button onclick="setQuizFilter('Lab 1')" class="qfilter px-2.5 py-1 rounded border border-[var(--border)] cursor-pointer" data-f="Lab 1">Lab 1 (7)</button>
+            <button onclick="setQuizFilter('Lab 2')" class="qfilter px-2.5 py-1 rounded border border-[var(--border)] cursor-pointer" data-f="Lab 2">Lab 2 (7)</button>
+            <button onclick="setQuizFilter('Lab 3')" class="qfilter px-2.5 py-1 rounded border border-[var(--border)] cursor-pointer" data-f="Lab 3">Lab 3 (7)</button>
+            <button onclick="setQuizFilter('Cross')" class="qfilter px-2.5 py-1 rounded border border-[var(--border)] cursor-pointer" data-f="Cross">Liên kết (3)</button>
+            <button onclick="setQuizFilter('WEAK')" class="qfilter px-2.5 py-1 rounded border border-[var(--border)] cursor-pointer" data-f="WEAK">Cần ôn lại</button>
+          </div>
+        </div>
+
+        <!-- Progress bar -->
+        <div class="space-y-1 text-xs">
+          <div class="flex justify-between">
+            <span id="quizFilterCount" class="text-[var(--muted-foreground)]">Đang hiển thị 24 câu</span>
+            <span>Đã vững: <strong id="quizMasteredTxt" class="font-mono text-[var(--success)]">0 / 24</strong></span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-[var(--content)] overflow-hidden border border-[var(--border)]">
+            <div id="quizProgressBar" class="h-full bg-[var(--success)] transition-all" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <!-- Card -->
+        <div class="p-4 sm:p-5 rounded-xl bg-[var(--content)] border border-[var(--border)] space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-2">
+              <span id="quizCatBadge" class="px-2 py-0.5 rounded-full font-semibold bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)]">Lab 1</span>
+              <span id="quizLevelBadge" class="px-2 py-0.5 rounded-full bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)]">Nâng cao</span>
+            </div>
+            <span id="quizIndexTxt" class="font-mono text-[var(--muted-foreground)]">Câu 1 / 24</span>
+          </div>
+
+          <div id="quizQuestion" class="text-base font-semibold leading-relaxed"></div>
+
+          <div id="quizAnswerBox" class="hidden p-3.5 rounded-lg bg-[var(--card)] border border-[var(--primary)] space-y-2 text-sm leading-relaxed">
+            <div class="text-xs font-bold uppercase tracking-wide text-[var(--primary)]">Định hướng trả lời chuẩn vấn đáp:</div>
+            <div id="quizAnswer"></div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--border)] text-xs">
+            <div class="flex flex-wrap gap-2">
+              <button onclick="prevQuiz()" class="px-3 py-1.5 rounded bg-[var(--card)] border border-[var(--border)] cursor-pointer">← Câu trước</button>
+              <button onclick="nextQuiz()" class="px-3 py-1.5 rounded bg-[var(--card)] border border-[var(--border)] cursor-pointer">Câu sau →</button>
+              <button onclick="randomQuiz()" class="px-3 py-1.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold cursor-pointer">Rút ngẫu nhiên</button>
+              <button onclick="toggleQuizAnswer()" id="quizRevealBtn" class="px-3 py-1.5 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] font-semibold cursor-pointer">Hiện đáp án</button>
+            </div>
+            <div class="flex gap-2">
+              <button onclick="markQuiz(true)" class="px-3 py-1.5 rounded bg-[var(--card)] border border-[var(--success)] text-[var(--success)] font-medium cursor-pointer">✓ Đã nắm vững</button>
+              <button onclick="markQuiz(false)" class="px-3 py-1.5 rounded bg-[var(--card)] border border-[var(--warning)] text-[var(--warning)] font-medium cursor-pointer">↺ Cần ôn lại</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+<script>
+// ==================== TAB NAVIGATION ====================
+function switchTab(id) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+  document.querySelectorAll('.tab-btn').forEach(b => {
+    b.classList.remove('bg-[var(--card)]', 'border-[var(--border)]', 'text-[var(--primary)]');
+    b.classList.add('text-[var(--muted-foreground)]');
+  });
+  document.getElementById('panel-' + id).classList.remove('hidden');
+  const active = document.getElementById('tab-' + id);
+  active.classList.add('bg-[var(--card)]', 'border-[var(--border)]', 'text-[var(--primary)]');
+  active.classList.remove('text-[var(--muted-foreground)]');
+}
+
+// ==================== LAB 1.1: PRIMES ====================
+function getPrimesUpTo(limit) {
+  const res = [];
+  for (let n = 2; n <= limit; n++) {
+    let ok = true;
+    for (let d = 2; d * d <= n; d++) {
+      if (n % d === 0) { ok = false; break; }
+    }
+    if (ok) res.push(n);
+  }
+  return res;
+}
+
+let primesState = null;
+let primesTimer = null;
+
+function resetPrimes() {
+  if (primesTimer) { clearInterval(primesTimer); primesTimer = null; document.getElementById('primesPlayBtn').textContent = 'Tự động'; }
+  const limit = parseInt(document.getElementById('primesLimit').value, 10);
+  primesState = {
+    limit,
+    allPrimes: getPrimesUpTo(limit),
+    idx: -1, // -1 = init, 0..k = spawned prime stage, final = EOF
+    stages: [{ name: 'main()', pid: 3, prime: null, fds: [0,1,2,3,4], state: 'RUNNING', note: 'pipe(p) -> FD 3,4' }],
+    outputs: [],
+    halted: false,
+    haltMsg: '',
+    haltType: 'info',
+    stepCount: 0
+  };
+  renderPrimes();
+}
+
+function togglePlayPrimes() {
+  if (primesTimer) {
+    clearInterval(primesTimer);
+    primesTimer = null;
+    document.getElementById('primesPlayBtn').textContent = 'Tự động';
+  } else {
+    if (primesState.halted) resetPrimes();
+    document.getElementById('primesPlayBtn').textContent = 'Tạm dừng';
+    primesTimer = setInterval(() => {
+      if (primesState.halted) { togglePlayPrimes(); return; }
+      stepPrimes();
+    }, 550);
+  }
+}
+
+function stepPrimes() {
+  if (!primesState || primesState.halted) return;
+  const s = primesState;
+  const wif1 = document.getElementById('wifClosePLeft1').checked;
+  const wif0 = document.getElementById('wifClosePLeft0').checked;
+  const wifWait = document.getElementById('wifWaitOrder').checked;
+  s.stepCount++;
+
+  if (s.idx === -1) {
+    // main() forks first child and closes p[0], starts feeding 2..limit
+    s.stages[0].fds = [0,1,2,4];
+    s.stages[0].state = 'FEEDING';
+    s.stages[0].note = 'close(p[0]); ghi 2..' + s.limit + ' vào p[1]';
+    s.idx = 0;
+  }
+
+  if (s.idx < s.allPrimes.length) {
+    const p = s.allPrimes[s.idx];
+    const pid = 4 + s.idx;
+    const prevStage = s.stages[s.stages.length - 1];
+
+    // Check NPROC (init=1, sh=2, + s.stages.length + 1 new child)
+    const totalProcs = 2 + s.stages.length + 1;
+    if (totalProcs > 64) {
+      s.halted = true;
+      s.haltType = 'error';
+      s.haltMsg = `LỖI TẠI prime ${p}: fork() trả về -1! Đã đạt trần NPROC = 64 (init + sh + ${s.stages.length} tiến trình đang wait(0)).`;
+      document.getElementById('primesCodeNote').innerHTML = `<code>int pid = fork();</code> thất bại vì bảng <code>proc[64]</code> không còn slot <code>UNUSED</code>!`;
+      renderPrimes();
+      return;
+    }
+
+    // Calculate FDs of this stage
+    let fds = [0, 1, 2];
+    const baseReadFd = (s.idx % 2 === 0) ? 3 : 4;
+    fds.push(baseReadFd);
+    if (wif1) fds.push(baseReadFd === 3 ? 4 : 3); // leaked p_left[1]
+    if (wif0) {
+      for (let k = 0; k < s.idx; k++) fds.push(6 + k); // accumulated leaked read FDs
+    }
+    // Now stage allocates p_right (2 FDs)
+    const neededFds = fds.length + 2;
+    if (neededFds > 16) {
+      s.halted = true;
+      s.haltType = 'error';
+      s.haltMsg = `LỖI TẠI tầng ${s.idx + 1} (prime ${p}): pipe(p_right) thất bại! Tiến trình giữ ${fds.length} FD rò rỉ + 2 FD mới > NOFILE = 16.`;
+      document.getElementById('primesCodeNote').innerHTML = `<code>fdalloc()</code> tìm từ 0..15 không còn ô trống trong <code>p-&gt;ofile[NOFILE]</code> → <code>pipe failed</code>!`;
+      renderPrimes();
+      return;
+    }
+
+    s.outputs.push(`prime ${p}`);
+    prevStage.state = 'FILTER/WAIT';
+    const nextWriteFd = (baseReadFd === 3) ? 5 : 3;
+    let shownFds = [0, 1, 2, baseReadFd, nextWriteFd];
+    if (wif1) shownFds.push(baseReadFd === 3 ? 4 : 3);
+    if (wif0) { for (let k = 0; k < s.idx; k++) shownFds.push(6 + k); }
+
+    s.stages.push({
+      name: `prime ${p}`,
+      pid,
+      prime: p,
+      fds: shownFds,
+      state: 'RUNNING',
+      note: wif1 ? 'QUÊN close(p_left[1])!' : (wifWait ? 'Chờ wait(0) TRƯỚC close(p_right[1])' : `In prime ${p}, lọc bội số`)
+    });
+
+    if (wifWait && s.idx === 0) {
+      s.halted = true;
+      s.haltType = 'error';
+      s.haltMsg = `DEADLOCK TẠI prime ${p}: Tiến trình này (và main) gọi wait(0) TRƯỚC khi đóng đầu ghi pipe phải! Con ngủ ở read() chờ EOF, cha ngủ ở wait(0) chờ con thoát.`;
+      document.getElementById('primesCodeNote').innerHTML = `<code>wait(0); close(p_right[1]);</code> → Cả cha và con cùng block vĩnh viễn!`;
+      s.stages[s.stages.length - 1].state = 'DEADLOCK';
+      renderPrimes();
+      return;
+    }
+
+    document.getElementById('primesCodeNote').innerHTML = `Tầng <b>PID ${pid}</b> đọc được số đầu <code>p = ${p}</code> → in <code>prime ${p}</code>, mở <code>p_right</code>, <code>fork()</code> con lọc tiếp.`;
+    s.idx++;
+  } else {
+    // Final empty child after last prime
+    if (wif1) {
+      s.halted = true;
+      s.haltType = 'error';
+      s.haltMsg = `DEADLOCK KHI KẾT THÚC DÃY SỐ: Tuy main() đã đóng p[1], các tiến trình con quên close(p_left[1]) ở dòng 7 nên wf->ref vẫn > 0 (writeopen = 1). read() ngủ vĩnh viễn ở piperead(), không nhận được EOF (0)!`;
+      s.stages[s.stages.length - 1].state = 'DEADLOCK';
+      document.getElementById('primesCodeNote').innerHTML = `<code>while(pi->nread == pi->nwrite && pi->writeopen) sleep(...)</code> → kẹt mãi vì <code>writeopen == 1</code>!`;
+      renderPrimes();
+      return;
+    }
+    const lastStage = s.stages[s.stages.length - 1];
+    lastStage.state = 'EOF → EXIT';
+    lastStage.fds = [0, 1, 2];
+    lastStage.note = 'read() == 0 -> close(p_left[0]), exit(0)';
+    s.stages.forEach(st => { st.state = 'EXITED (0)'; st.fds = [0, 1, 2]; });
+    s.halted = true;
+    s.haltType = 'success';
+    s.haltMsg = `HOÀN TẤT: Toàn bộ ${s.allPrimes.length} số nguyên tố ≤ ${s.limit} đã in xong! Tầng cuối nhận read()==0, tín hiệu thoát dội ngược qua wait(0) về main() sạch sẽ.`;
+    document.getElementById('primesCodeNote').innerHTML = `Mỗi tầng đóng <code>p_left[0]</code> &amp; <code>p_right[1]</code> <b>trước</b> <code>wait(0)</code> → chuỗi thu hồi gọn gàng, 0 zombie.`;
+  }
+  renderPrimes();
+}
+
+function renderPrimes() {
+  const s = primesState;
+  const maxFd = Math.max(...s.stages.map(st => st.fds.length));
+  const liveProcs = s.halted && s.haltType === 'success' ? 2 : (2 + s.stages.length);
+  const activePipeFiles = s.halted && s.haltType === 'success' ? 0 : Math.min(95, s.stages.length * 2);
+  const nfile = 3 + activePipeFiles;
+
+  document.getElementById('primesProcLabel').textContent = `${liveProcs} / 64`;
+  document.getElementById('primesProcBar').style.width = `${Math.min(100, (liveProcs / 64) * 100)}%`;
+  document.getElementById('primesProcBar').className = `h-full transition-all ${liveProcs >= 62 ? 'bg-[var(--warning)]' : 'bg-[var(--primary)]'}`;
+
+  document.getElementById('primesFdLabel').textContent = `${maxFd} / 16`;
+  document.getElementById('primesFdBar').style.width = `${Math.min(100, (maxFd / 16) * 100)}%`;
+  document.getElementById('primesFdBar').className = `h-full transition-all ${maxFd >= 14 ? 'bg-[var(--error)]' : 'bg-[var(--success)]'}`;
+
+  document.getElementById('primesNfileLabel').textContent = `${nfile} / 100`;
+  document.getElementById('primesNfileBar').style.width = `${Math.min(100, nfile)}%`;
+
+  document.getElementById('primesStepBadge').textContent = `Bước ${s.stepCount} · ${s.allPrimes.length} primes ≤ ${s.limit}`;
+
+  const alertBox = document.getElementById('primesAlert');
+  if (s.haltMsg) {
+    alertBox.classList.remove('hidden');
+    if (s.haltType === 'error') {
+      alertBox.className = 'p-3 rounded-lg border text-xs font-medium bg-[var(--content)] border-[var(--error)] text-[var(--error)]';
+    } else {
+      alertBox.className = 'p-3 rounded-lg border text-xs font-medium bg-[var(--content)] border-[var(--success)] text-[var(--success)]';
+    }
+    alertBox.textContent = s.haltMsg;
+  } else {
+    alertBox.classList.add('hidden');
+  }
+
+  // Render at most last 8 stages in chain + ellipsis if earlier ones exist
+  const chainEl = document.getElementById('primesChain');
+  const startIdx = Math.max(0, s.stages.length - 8);
+  let html = '';
+  if (startIdx > 0) {
+    html += `<div class="shrink-0 w-24 p-2.5 rounded-lg bg-[var(--card)] border border-dashed border-[var(--border)] flex items-center justify-center text-xs text-[var(--muted-foreground)]">+${startIdx} tầng trước</div>`;
+  }
+  for (let i = startIdx; i < s.stages.length; i++) {
+    const st = s.stages[i];
+    const isErr = st.state.includes('DEADLOCK');
+    html += `
+      <div class="shrink-0 w-44 p-2.5 rounded-lg bg-[var(--card)] border ${isErr ? 'border-[var(--error)]' : 'border-[var(--border)]'} space-y-1.5 text-xs">
+        <div class="flex justify-between items-center font-bold">
+          <span>${st.name}</span>
+          <span class="font-mono text-[var(--muted-foreground)]">pid ${st.pid}</span>
+        </div>
+        <div class="font-mono px-1.5 py-0.5 rounded bg-[var(--content)] inline-block">${st.state}</div>
+        <div class="flex flex-wrap gap-1">
+          ${st.fds.map(f => `<span class="px-1.5 py-0.5 rounded font-mono ${f >= 6 ? 'bg-[var(--error)] text-[var(--primary-foreground)]' : 'bg-[var(--secondary)] text-[var(--secondary-foreground)]'}">fd${f}</span>`).join('')}
+        </div>
+        <div class="text-[var(--muted-foreground)] leading-snug">${st.note}</div>
+      </div>`;
+  }
+  chainEl.innerHTML = html;
+
+  const outEl = document.getElementById('primesOutput');
+  outEl.textContent = '$ primes\n' + s.outputs.join('\n');
+  outEl.scrollTop = outEl.scrollHeight;
+}
+
+// ==================== LAB 1.2: TREE VS DU ====================
+function renderTreeVsDu() {
+  const d = parseInt(document.getElementById('depthSlider').value, 10);
+  document.getElementById('depthVal').textContent = d;
+  document.querySelectorAll('.duDepthTxt').forEach(el => el.textContent = d);
+
+  const duFds = 3 + d;
+  const duStack = d * 560;
+  const fdFail = duFds > 16;
+  const stackFail = duStack > 8192;
+
+  document.getElementById('duFdCount').textContent = `${duFds} / 16`;
+  document.getElementById('duStackCount').textContent = `${duStack} / 8192 B`;
+  const duWarnEl = document.getElementById('duFdWarn');
+  const duCard = document.getElementById('duCard');
+  const duBadge = document.getElementById('duStatusBadge');
+
+  if (fdFail || stackFail) {
+    duCard.classList.add('border-[var(--error)]');
+    duBadge.textContent = fdFail ? 'Cạn NOFILE (16)!' : 'Tràn USERSTACK!';
+    duBadge.className = 'px-2 py-0.5 rounded-full font-medium bg-[var(--error)] text-[var(--primary-foreground)]';
+    duWarnEl.textContent = fdFail ? 'open() trả về -1!' : 'gần cạn FD';
+  } else {
+    duCard.classList.remove('border-[var(--error)]');
+    duBadge.textContent = d >= 11 ? 'Sắp chạm ngưỡng' : 'An toàn';
+    duBadge.className = `px-2 py-0.5 rounded-full font-medium bg-[var(--secondary)] ${d >= 11 ? 'text-[var(--warning)]' : 'text-[var(--success)]'}`;
+    duWarnEl.textContent = '3 console + ' + d + ' thư mục đang mở';
+  }
+}
+
+// ==================== LAB 1.3: DIFF NEXTLINE ====================
+function setDiffPreset(kind) {
+  const el = document.getElementById('diffInput');
+  if (kind === 'echo') el.value = '-e "apple\\nbanana\\ncarrot"';
+  else if (kind === 'blank') el.value = 'apple\n\ncarrot';
+  else el.value = '-e "a\\nb\\n"';
+  runDiffSim();
+}
+
+function runDiffSim() {
+  const rawInput = document.getElementById('diffInput').value;
+  const physLines = rawInput.split('\n');
+  let pLinesIdx = 0;
+
+  let s = { esc: 0, p: null, raw: '' };
+  let rows = [];
+  for (let call = 1; call <= 20; call++) {
+    let got = 1;
+    if (s.p === null) {
+      if (pLinesIdx >= physLines.length) {
+        rows.push({ call, got: 0, esc: s.esc, out: '(EOF)', len: -1, nextP: 'NULL' });
+        break;
+      }
+      let line = physLines[pLinesIdx++];
+      if (line.length > 511) line = line.slice(0, 511);
+      s.raw = line;
+      s.p = s.raw;
+      s.esc = 0;
+      if (s.raw.startsWith('-e ')) {
+        s.esc = 1;
+        s.p = s.raw.slice(3);
+        if (s.p.length >= 2 && s.p[0] === '"' && s.p[s.p.length - 1] === '"') {
+          s.p = s.p.slice(1, -1);
+        }
+      }
+    }
+    let out = '';
+    if (s.esc) {
+      const idx = s.p.indexOf('\\n');
+      if (idx !== -1) {
+        out = s.p.slice(0, idx);
+        s.p = s.p.slice(idx + 2);
+      } else {
+        out = s.p;
+        s.p = null;
+      }
+    } else {
+      out = s.p;
+      s.p = null;
+    }
+    rows.push({
+      call,
+      got,
+      esc: s.esc,
+      out: `"${out}"`,
+      len: out.length,
+      nextP: s.p === null ? 'NULL (đọc dòng mới lần sau)' : `"${s.p}"`
+    });
+  }
+
+  document.getElementById('diffTableBody').innerHTML = rows.map(r => `
+    <tr class="border-b border-[var(--border)]">
+      <td class="py-1.5 pr-3">#${r.call}</td>
+      <td class="py-1.5 pr-3">${r.got}</td>
+      <td class="py-1.5 pr-3">${r.esc}</td>
+      <td class="py-1.5 pr-3 text-[var(--primary)] font-semibold">${escapeHtml(r.out)}</td>
+      <td class="py-1.5 pr-3">${r.len}</td>
+      <td class="py-1.5 text-[var(--muted-foreground)]">${escapeHtml(r.nextP)}</td>
+    </tr>
+  `).join('');
+}
+
+// ==================== LAB 2.1: TRAP & TRACE ====================
+const SYSCALL_META = {
+  1:  { name: 'fork', ret: '4 (cha) / 0 (con)' },
+  2:  { name: 'exit', ret: 'N/A (gọi sched())' },
+  5:  { name: 'read', ret: '1023' },
+  7:  { name: 'exec', ret: '3 (argc)' },
+  16: { name: 'write', ret: '14' },
+  22: { name: 'trace', ret: '0' },
+  23: { name: 'sysinfo', ret: '0' },
+  24: { name: 'ptree', ret: '4' }
+};
+
+let trapStep = 0;
+
+function renderMaskChips() {
+  const mask = parseInt(document.getElementById('trapMaskInput').value || '0', 10);
+  const el = document.getElementById('maskBitChips');
+  el.innerHTML = Object.entries(SYSCALL_META).map(([num, m]) => {
+    const n = parseInt(num, 10);
+    const on = (mask & (1 << n)) !== 0;
+    return `<button onclick="toggleMaskBit(${n})" class="px-2 py-0.5 rounded font-mono border cursor-pointer ${on ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]' : 'bg-[var(--card)] border-[var(--border)] text-[var(--muted-foreground)]'}">bit${n}:${m.name}</button>`;
+  }).join('');
+}
+
+function toggleMaskBit(n) {
+  let mask = parseInt(document.getElementById('trapMaskInput').value || '0', 10);
+  mask ^= (1 << n);
+  document.getElementById('trapMaskInput').value = mask;
+  renderMaskChips();
+  resetTrap();
+}
+
+function onMaskInputChange() {
+  renderMaskChips();
+  resetTrap();
+}
+
+function applyTrapPreset(mask, sc) {
+  document.getElementById('trapMaskInput').value = mask;
+  document.getElementById('trapSyscall').value = sc;
+  renderMaskChips();
+  resetTrap();
+}
+
+function resetTrap() {
+  trapStep = 0;
+  renderTrap();
+}
+
+function stepTrap() {
+  if (trapStep < 6) trapStep++;
+  renderTrap();
+}
+
+function runAllTrap() {
+  trapStep = 6;
+  renderTrap();
+}
+
+function renderTrap() {
+  const num = parseInt(document.getElementById('trapSyscall').value, 10);
+  const mask = parseInt(document.getElementById('trapMaskInput').value || '0', 10);
+  const meta = SYSCALL_META[num];
+  const wifEpc = document.getElementById('wifForgetEpc4').checked;
+  const wifFork = document.getElementById('wifForgetForkMask').checked;
+  const isExit = (num === 2);
+  const traced = (mask & (1 << num)) !== 0;
+
+  const steps = [
+    { t: '1. User Stub', d: `usys.S: li a7, ${num}; ecall` },
+    { t: '2. ecall (HW)', d: `sepc=0x104, scause=8, U→S` },
+    { t: '3. uservec', d: `Lưu 31 reg vào TRAPFRAME, đổi satp` },
+    { t: '4. usertrap()', d: wifEpc ? 'QUÊN epc += 4!' : 'epc += 4 (0x108), intr_on()' },
+    { t: '5. syscall()', d: isExit ? 'exit() → sched(), KHÔNG return!' : `syscalls[${num}]() → a0=${meta.ret}` },
+    { t: '6. Trace & sret', d: isExit ? 'Không bao giờ tới đây!' : (traced ? `In log trace + sret` : `Không in + sret về 0x108`) }
+  ];
+
+  // Stop at step 5 if exit, or highlight infinite loop at step 6 if wifEpc
+  const grid = document.getElementById('trapStepsGrid');
+  grid.innerHTML = steps.map((st, idx) => {
+    const n = idx + 1;
+    let cls = 'bg-[var(--content)] border-[var(--border)] text-[var(--muted-foreground)]';
+    if (n <= trapStep) {
+      if ((n >= 4 && wifEpc) || (n === 6 && isExit)) {
+        cls = 'bg-[var(--content)] border-[var(--error)] text-[var(--error)]';
+      } else if (n === trapStep) {
+        cls = 'bg-[var(--card)] border-[var(--primary)] text-[var(--foreground)] ring-1 ring-[var(--primary)]';
+      } else {
+        cls = 'bg-[var(--card)] border-[var(--success)] text-[var(--foreground)]';
+      }
+    }
+    return `<div class="p-2.5 rounded-lg border ${cls} space-y-1"><div class="font-bold">${st.t}</div><div>${st.d}</div></div>`;
+  }).join('');
+
+  // Registers
+  const epcVal = trapStep === 0 ? '0x0104 (user)' : (trapStep < 4 ? '0x0104' : (wifEpc ? '0x0104 (KẸT!)' : '0x0108'));
+  const a7Val = trapStep === 0 ? '?' : `${num} (${meta.name})`;
+  const a0Val = trapStep >= 5 && !isExit ? meta.ret : 'arg0';
+  const scauseVal = trapStep >= 2 ? '8 (U-ecall)' : '0';
+  const modeVal = trapStep >= 2 && (trapStep < 6 || wifEpc || isExit) ? 'S-mode (Kernel)' : 'U-mode (User)';
+
+  document.getElementById('trapRegView').innerHTML = [
+    ['Mode', modeVal],
+    ['a7 (SYS_num)', a7Val],
+    ['p->trapframe->a0', a0Val],
+    ['p->trapframe->epc', epcVal],
+    ['scause', scauseVal],
+    ['p->trace_mask', `0x${(mask >>> 0).toString(16)}`]
+  ].map(([k, v]) => `<div class="p-2 rounded bg-[var(--card)] border border-[var(--border)]"><div class="text-[var(--muted-foreground)]">${k}</div><div class="font-bold truncate">${v}</div></div>`).join('');
+
+  // Explain & Console
+  const expEl = document.getElementById('trapExplain');
+  const conEl = document.getElementById('trapConsole');
+  let exp = 'Bấm <b>Bước tiếp</b> để theo dõi lệnh gọi <code>' + meta.name + '()</code> đi xuyên qua trampoline và <code>syscall()</code>.';
+  let con = '$ ';
+
+  if (trapStep >= 4 && wifEpc) {
+    exp = `<span class="text-[var(--error)] font-bold">LỖI VÒNG LẶP VÔ TẬN:</span> Do quên <code>p-&gt;trapframe-&gt;epc += 4</code> trong <code>usertrap()</code>, khi <code>sret</code> nhảy về <code>sepc = 0x104</code> sẽ thực thi lại chính lệnh <code>ecall</code> đó mãi mãi!`;
+  } else if (trapStep >= 5 && isExit) {
+    exp = `<span class="text-[var(--warning)] font-bold">Giải thích bẫy vấn đáp hay gặp:</span> Dù bit 2 (<code>SYS_exit</code>) đang bật trong <code>2147483647</code>, <code>sys_exit()</code> gọi <code>exit()</code> rồi nhảy vào <code>sched()</code> để đổi sang tiến trình khác và <b>không bao giờ return về dòng 175-178 của <code>syscall()</code></b>. Do đó không bao giờ có dòng log <code>syscall exit</code>!`;
+  } else if (trapStep === 6) {
+    if (num === 1 && wifFork) {
+      exp = `<span class="text-[var(--error)] font-bold">THIẾU KẾ THỪA Ở fork():</span> Cha in được <code>syscall fork -&gt; 4</code>, nhưng tiến trình con (PID 4) sinh ra có <code>np-&gt;trace_mask = 0</code> nên toàn bộ syscall của con bị mất dấu!`;
+    } else if (traced) {
+      exp = `Điều kiện <code>(p-&gt;trace_mask &amp; (1 &lt;&lt; ${num})) != 0</code> ĐÚNG → <code>kernel/syscall.c:177</code> ép kiểu <code>(int)p-&gt;trapframe-&gt;a0</code> và in ra console.`;
+      con = `$ trace ${mask} ...\n3: syscall ${meta.name} -> ${meta.ret.split(' ')[0]}`;
+    } else {
+      exp = `Điều kiện <code>(p-&gt;trace_mask &amp; (1 &lt;&lt; ${num}))</code> bằng <code>0</code> → Kernel không in vết và trở về U-mode bình thường.`;
+    }
+  } else if (trapStep > 0) {
+    exp = `Đang ở bước <b>${steps[trapStep - 1].t}</b>: ${steps[trapStep - 1].d}`;
+  }
+  expEl.innerHTML = exp;
+  conEl.textContent = con;
+}
+
+// ==================== LAB 2.2: GET_PTREE ====================
+function runPtreeSim() {
+  const max = parseInt(document.getElementById('ptreeMax').value, 10);
+  const addrKind = document.getElementById('ptreeAddr').value;
+  const wifDead = document.getElementById('wifDeadlockOrder').checked;
+  const wifToc = document.getElementById('wifToctou').checked;
+
+  const log = [];
+  let userOut = '';
+
+  if (addrKind === 'null' || max <= 0) {
+    log.push(`1. Kiểm tra đầu hàm: buf_addr=${addrKind === 'null' ? '0x0' : '0x2000'}, max=${max}`);
+    log.push(`❌ LỖI SỚM: if(buf_addr == 0 || max <= 0) return -1;`);
+    userOut = `pstree: ptree failed (ret = -1)`;
+    renderPtreeView(log, userOut, true);
+    return;
+  }
+
+  log.push(`1. Kiểm tra đầu hàm OK (buf_addr=${addrKind === 'bad' ? '0xeaeb0b5b00002f5e' : '0x2000'}, max=${max}).`);
+  const activeCount = 4;
+  log.push(`2. Pha 1 (đếm): Quét proc[64] thấy count = ${activeCount} (init, sh, sleep, pstree).`);
+  if (activeCount > max) {
+    log.push(`❌ Pha 1 trả về -1: count (${activeCount}) > max (${max}) → Không ghi dở dang xuống user space!`);
+    userOut = `pstree: ptree failed (ret = -1)`;
+    renderPtreeView(log, userOut, true);
+    return;
+  }
+
+  if (wifDead) {
+    log.push(`💥 DEADLOCK AB-BA! CPU 1 giữ p->lock xin wait_lock, trong khi CPU 0 đang chạy wait() giữ wait_lock xin p->lock!`);
+    log.push(`   (Thứ tự chuẩn trong kernel/proc.c:749-750 bắt buộc là acquire(&wait_lock) trước acquire(&p->lock).)`);
+    userOut = `(Hệ thống treo cứng trong kernel — không trả về user space!)`;
+    renderPtreeView(log, userOut, true);
+    return;
+  }
+
+  log.push(`3. Pha 2: Khóa đúng thứ tự wait_lock → p->lock → trích struct ptreeinfo info ra stack → release(p->lock) → release(wait_lock).`);
+
+  if (addrKind === 'bad') {
+    log.push(`❌ copyout(pagetable, 0xeaeb0b5b00002f5e, &info, 40): va0 >= MAXVA → trả về -1 an toàn (không kernel panic)!`);
+    userOut = `pstree: ptree failed (ret = -1)`;
+    renderPtreeView(log, userOut, true);
+    return;
+  }
+
+  if (wifToc && max <= 4) {
+    log.push(`⚠️ TOCTOU xảy ra! Giữa Pha 1 và Pha 2, CPU khác vừa fork() tạo tiến trình #5 (tổng = 5 > max=${max}).`);
+    log.push(`🛡️ Đã copyout() ${max} phần tử, tới phần tử thứ ${max + 1} gặp chốt chặn dòng 765: if(written >= max) return -1; → Chống tràn buffer!`);
+    userOut = `pstree: ptree failed (ret = -1)`;
+    renderPtreeView(log, userOut, true);
+    return;
+  }
+
+  const finalCount = wifToc ? 5 : 4;
+  log.push(`4. copyout() thành công ${finalCount} phần tử sau khi đã nhả hết spinlock → return ${finalCount}.`);
+  userOut =
+`1 init state=2 mem=16384
+  2 sh state=2 mem=16384
+    3 sleep state=2 mem=12288
+    4 pstree state=4 mem=12288` + (wifToc ? `\n      5 sh_child state=3 mem=16384` : '');
+
+  renderPtreeView(log, userOut, false);
+}
+
+function renderPtreeView(logs, out, isErr) {
+  document.getElementById('ptreeKernelLog').innerHTML = logs.map(l => `<div class="p-1.5 rounded bg-[var(--card)] border border-[var(--border)]">${escapeHtml(l)}</div>`).join('');
+  const outEl = document.getElementById('ptreeUserOut');
+  outEl.textContent = out;
+  outEl.className = `font-mono p-2.5 rounded bg-[var(--card)] border ${isErr ? 'border-[var(--error)] text-[var(--error)]' : 'border-[var(--border)] text-[var(--code-foreground)]'} overflow-x-auto`;
+}
+
+// ==================== LAB 3.1: SV39 & 7 LEAF PAGES ====================
+const PTE_FLAGS_DEF = [
+  { bit: 0, name: 'V', desc: 'Valid' },
+  { bit: 1, name: 'R', desc: 'Read' },
+  { bit: 2, name: 'W', desc: 'Write' },
+  { bit: 3, name: 'X', desc: 'Exec' },
+  { bit: 4, name: 'U', desc: 'User' },
+  { bit: 6, name: 'A', desc: 'Accessed' },
+  { bit: 7, name: 'D', desc: 'Dirty' }
+];
+let currentSv39Flags = 0x13;
+let currentSv39Note = '255.511.509: USYSCALL (Bài 4.1 - Chỉ đọc ở U-mode)';
+
+function selectSv39Preset(hex, flags, note) {
+  document.getElementById('sv39VaInput').value = hex;
+  currentSv39Flags = flags;
+  currentSv39Note = note;
+  renderFlagCheckboxes();
+  updateSv39();
+}
+
+function renderFlagCheckboxes() {
+  const el = document.getElementById('sv39FlagCheckboxes');
+  el.innerHTML = PTE_FLAGS_DEF.map(f => {
+    const on = (currentSv39Flags & (1 << f.bit)) !== 0;
+    return `<label class="flex items-center gap-1 px-2 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] cursor-pointer"><input type="checkbox" ${on ? 'checked' : ''} onchange="toggleSv39Flag(${f.bit})" class="accent-[var(--primary)]" />${f.name}</label>`;
+  }).join('');
+}
+
+function toggleSv39Flag(bit) {
+  currentSv39Flags ^= (1 << bit);
+  currentSv39Note = `Đang tùy chỉnh cờ PTE thủ công: 0x${currentSv39Flags.toString(16)}`;
+  updateSv39();
+}
+
+function updateSv39() {
+  const raw = document.getElementById('sv39VaInput').value.trim();
+  let va;
+  try {
+    va = BigInt(raw.startsWith('0x') || raw.startsWith('0X') ? raw : '0x' + raw);
+  } catch (e) {
+    document.getElementById('sv39Note').textContent = 'Địa chỉ hex không hợp lệ!';
+    return;
+  }
+
+  const MAXVA = 1n << 38n;
+  const unused = Number((va >> 39n) & 0x1ffffffn);
+  const bit38 = Number((va >> 38n) & 1n);
+  const l2 = Number((va >> 30n) & 0x1ffn);
+  const l1 = Number((va >> 21n) & 0x1ffn);
+  const l0 = Number((va >> 12n) & 0x1ffn);
+  const off = Number(va & 0xfffn);
+
+  const overMaxva = va >= MAXVA;
+  document.getElementById('sv39Breakdown').innerHTML = [
+    ['Bits 63..38 (Trên MAXVA)', `bit38=${bit38}, hi=0x${unused.toString(16)}`, overMaxva ? 'border-[var(--error)] text-[var(--error)]' : 'border-[var(--border)]'],
+    ['L2 [38..30]', `${l2} (0x${l2.toString(16)})`, 'border-[var(--primary)]'],
+    ['L1 [29..21]', `${l1} (0x${l1.toString(16)})`, 'border-[var(--primary)]'],
+    ['L0 [20..12]', `${l0} (0x${l0.toString(16)})`, 'border-[var(--primary)]'],
+    ['Offset [11..0]', `0x${off.toString(16).padStart(3,'0')} (${off})`, 'border-[var(--border)]']
+  ].map(([label, val, cls]) => `<div class="p-2.5 rounded-lg bg-[var(--content)] border ${cls}"><div class="text-[var(--muted-foreground)]">${label}</div><div class="font-bold mt-0.5">${val}</div></div>`).join('');
+
+  // MMU check
+  const mode = document.getElementById('mmuMode').value;
+  const op = document.getElementById('mmuOp').value;
+  const V = (currentSv39Flags & 1) !== 0;
+  const R = (currentSv39Flags & 2) !== 0;
+  const W = (currentSv39Flags & 4) !== 0;
+  const X = (currentSv39Flags & 8) !== 0;
+  const U = (currentSv39Flags & 16) !== 0;
+
+  let mmuMsg = '';
+  if (overMaxva) {
+    mmuMsg = `<span class="text-[var(--error)]">❌ VA >= MAXVA! Kernel walk() gọi panic("walk") nếu không chặn trước!</span>`;
+  } else if (!V) {
+    mmuMsg = `<span class="text-[var(--error)]">❌ PAGE FAULT (PTE_V == 0): Trang chưa được ánh xạ.</span>`;
+  } else if (mode === 'U' && !U) {
+    const sc = op === 'X' ? 12 : (op === 'R' ? 13 : 15);
+    mmuMsg = `<span class="text-[var(--error)]">❌ USER TRAP (scause = ${sc}): Trang tắt bit PTE_U → Cấm User!</span>`;
+  } else if ((op === 'R' && !R) || (op === 'W' && !W) || (op === 'X' && !X)) {
+    const sc = op === 'X' ? 12 : (op === 'R' ? 13 : 15);
+    mmuMsg = `<span class="text-[var(--error)]">❌ PAGE FAULT (scause = ${sc}): Thiếu bit quyền PTE_${op}!</span>`;
+  } else {
+    mmuMsg = `<span class="text-[var(--success)]">✓ HỢP LỆ (${mode}-mode ${op}): MMU dịch sang PA thành công!</span>`;
+  }
+  document.getElementById('mmuResult').innerHTML = mmuMsg;
+  document.getElementById('sv39Note').innerHTML = `<b>Cờ hiện tại:</b> <code>0x${currentSv39Flags.toString(16).padStart(2,'0')}</code> — ${escapeHtml(currentSv39Note)}`;
+}
+
+// ==================== LAB 3.2: USYSCALL ====================
+let usysStep = 1;
+function setUsysStep(n) { usysStep = n; renderUsyscall(); }
+
+function renderUsyscall() {
+  document.querySelectorAll('.usys-btn').forEach((b, i) => {
+    b.className = `usys-btn px-2.5 py-1 rounded border cursor-pointer ${i + 1 === usysStep ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)] font-semibold' : 'bg-[var(--content)] border-[var(--border)]'}`;
+  });
+  const doFree1 = document.getElementById('wifDoFree1').checked;
+  const noUnmap = document.getElementById('wifNoUnmap').checked;
+  const noU = document.getElementById('wifNoPteU').checked;
+
+  let pageState = 'ALLOCATED (pa=0x87f73000, pid=4)';
+  let mapState = 'Chưa ánh xạ vào pagetable';
+  let verdict = '';
+  let err = false;
+
+  if (usysStep === 1) {
+    mapState = 'Bước kế tiếp mới gọi proc_pagetable()';
+    verdict = '✓ allocproc() gọi kalloc() cho p->usyscall và gán p->usyscall->pid = p->pid TRƯỚC proc_pagetable().';
+  } else if (usysStep === 2) {
+    mapState = `USYSCALL -> 0x87f73000 (${noU ? 'PTE_R (THIẾU PTE_U!)' : 'PTE_R | PTE_U'})`;
+    verdict = noU ? '⚠️ Đã ánh xạ nhưng thiếu PTE_U!' : '✓ proc_pagetable() ánh xạ USYSCALL ngay dưới TRAPFRAME với quyền chỉ đọc từ user.';
+  } else if (usysStep === 3) {
+    mapState = `USYSCALL -> 0x87f73000 (${noU ? 'PTE_R' : 'PTE_R | PTE_U'})`;
+    if (noU) {
+      err = true;
+      verdict = '❌ CRASH U-MODE (scause = 13 Load Page Fault): ugetpid() đọc tại USYSCALL nhưng PTE không có bit U → usertrap() giết tiến trình!';
+    } else {
+      verdict = '✓ ugetpid() đọc trực tiếp ((struct usyscall *)USYSCALL)->pid = 4 ở U-mode, 0 syscall trap!';
+    }
+  } else if (usysStep === 4) {
+    if (noUnmap) {
+      err = true;
+      pageState = 'ALLOCATED (0x87f73000)';
+      mapState = 'oldpagetable VẪN CÒN lá USYSCALL (255.511.509)!';
+      verdict = '❌ KERNEL PANIC: exec() gọi proc_freepagetable(oldpagetable) → freewalk() đụng phải lá USYSCALL còn PTE_V → panic("freewalk: leaf")!';
+    } else if (doFree1) {
+      err = true;
+      pageState = 'BỊ KFREE MẤT Ở BẢNG TRANG CŨ (USE-AFTER-FREE!)';
+      mapState = 'newpagetable VẪN TRỎ TỚI 0x87f73000 đã bị giải phóng!';
+      verdict = '❌ USE-AFTER-FREE NGHIÊM TRỌNG: exec() ánh xạ cùng trang p->usyscall sang bảng trang mới rồi gọi proc_freepagetable(oldpagetable). Vì do_free=1 nên trang vật lý bị trả về kmem.freelist dù tiến trình vẫn đang chạy!';
+    } else {
+      mapState = 'newpagetable -> 0x87f73000; oldpagetable đã gỡ USYSCALL với do_free=0';
+      verdict = '✓ exec() gỡ ánh xạ ở bảng trang cũ (do_free = 0 giữ nguyên trang vật lý), bảng trang mới tiếp tục dùng p->usyscall an toàn!';
+    }
+  } else if (usysStep === 5) {
+    if (noUnmap) {
+      err = true;
+      verdict = '❌ KERNEL PANIC: freewalk() ở freeproc() gặp lá USYSCALL chưa gỡ → panic("freewalk: leaf")!';
+    } else if (doFree1) {
+      err = true;
+      pageState = 'KFREE LẦN 2 TRÊN CÙNG ĐỊA CHỈ (DOUBLE-FREE!)';
+      mapState = 'freeproc() vừa kfree(p->usyscall), sau đó proc_freepagetable() kfree lần nữa!';
+      verdict = '❌ DOUBLE-FREE PANIC: panic("kfree") hoặc làm hỏng danh sách kmem.freelist vì giải phóng cùng trang 0x87f73000 hai lần!';
+    } else {
+      pageState = 'FREED sạch 1 lần duy nhất bởi kfree(p->usyscall), p->usyscall = 0';
+      mapState = 'pagetable đã gỡ USYSCALL (do_free=0) và giải phóng toàn bộ bảng trang';
+      verdict = '✓ Sạch sẽ 100%: Không leak trang vật lý, không double-free, không panic("freewalk: leaf").';
+    }
+  }
+
+  document.getElementById('usysView').innerHTML = `
+    <div class="p-3 rounded-lg bg-[var(--content)] border border-[var(--border)] space-y-1">
+      <div class="font-semibold text-[var(--muted-foreground)]">Trang vật lý <code>p-&gt;usyscall</code></div>
+      <div class="font-mono font-bold ${err ? 'text-[var(--error)]' : 'text-[var(--primary)]'}">${pageState}</div>
+    </div>
+    <div class="p-3 rounded-lg bg-[var(--content)] border border-[var(--border)] space-y-1">
+      <div class="font-semibold text-[var(--muted-foreground)]">Ánh xạ trong Bảng trang</div>
+      <div class="font-mono font-bold">${mapState}</div>
+    </div>
+    <div class="p-3 rounded-lg bg-[var(--content)] border ${err ? 'border-[var(--error)]' : 'border-[var(--success)]'} space-y-1">
+      <div class="font-semibold text-[var(--muted-foreground)]">Kết quả kiểm tra</div>
+      <div class="${err ? 'text-[var(--error)] font-semibold' : ''}">${verdict}</div>
+    </div>`;
+}
+
+// ==================== LAB 3.3: PGACCESS ====================
+let pgPages = Array.from({ length: 32 }, () => ({ pteA: 0, tlb: false }));
+
+function presetPgAccess(mode) {
+  if (mode === 'clear') {
+    pgPages = Array.from({ length: 32 }, () => ({ pteA: 0, tlb: false }));
+    document.getElementById('pgLog').textContent = 'Đã reset cả 32 trang (PTE_A=0, TLB miss).';
+    updatePgMaskUi(0, []);
+  } else if (mode === 'malloc') {
+    pgPages = Array.from({ length: 32 }, (_, i) => ({ pteA: (i === 0 || i === 5 || i === 12) ? 1 : 0, tlb: (i === 0 || i === 5 || i === 12) }));
+    document.getElementById('pgLog').textContent = 'Sau malloc(32*PGSIZE), một số trang đầu đã bị chạm bởi sbrk/header (PTE_A=1). Hãy gọi sys_pgaccess() lần 1 để dọn sạch bit rác!';
+  } else if (mode === 'test') {
+    [1, 2, 30].forEach(i => touchPg(i, true));
+    document.getElementById('pgLog').textContent = 'Đã chạy kịch bản pgtbltest: buf[PGSIZE*1]+=1, buf[PGSIZE*2]+=1, buf[PGSIZE*30]+=1. Hãy bấm Gọi sys_pgaccess()!';
+  }
+  renderPgGrid();
+}
+
+function touchPg(i, silent = false) {
+  const p = pgPages[i];
+  if (p.tlb) {
+    // TLB HIT! Does not re-walk RAM to set PTE_A if TLB still cached stale entry
+    if (!silent) document.getElementById('pgLog').innerHTML = `Trang <b>${i}</b>: <span class="text-[var(--warning)] font-semibold">TLB HIT!</span> Vì TLB còn giữ mục cũ (chưa sfence_vma), CPU không walk lại PTE trong RAM → <code>PTE_A</code> giữ nguyên bằng <code>${p.pteA}</code>!`;
+  } else {
+    p.pteA = 1;
+    p.tlb = true;
+    if (!silent) document.getElementById('pgLog').innerHTML = `Trang <b>${i}</b>: <b>TLB Miss → Walk RAM</b> → Phần cứng tự bật <code>PTE_A = 1</code> và nạp vào TLB.`;
+  }
+  renderPgGrid();
+}
+
+function callPgAccess() {
+  const noSfence = document.getElementById('wifNoSfence').checked;
+  const noClear = document.getElementById('wifNoClearPteA').checked;
+  let mask = 0 >>> 0;
+  const hitPages = [];
+
+  for (let i = 0; i < 32; i++) {
+    if (pgPages[i].pteA === 1) {
+      mask = (mask | (1 << i)) >>> 0;
+      hitPages.push(i);
+      if (!noClear) pgPages[i].pteA = 0;
+    }
+  }
+  if (!noSfence) {
+    pgPages.forEach(p => p.tlb = false);
+  }
+
+  updatePgMaskUi(mask, hitPages);
+  let msg = `Đã quét 32 trang (<code>walk(..., 0)</code>), copyout <code>abits = 0x${mask.toString(16).padStart(8,'0')}</code>.`;
+  if (noClear) msg += ` <span class="text-[var(--error)] font-semibold">[Quên xóa PTE_A: các bit vẫn giữ nguyên 1!]</span>`;
+  else if (noSfence) msg += ` <span class="text-[var(--warning)] font-semibold">[Quên sfence_vma(): đã xóa PTE_A trong RAM nhưng TLB VẪN CÒN cache! Hãy bấm lại vào trang vừa chạm để thấy TLB Hit làm sót trang ở lần gọi kế!]</span>`;
+  else msg += ` Đã xóa <code>PTE_A</code> và gọi <code>sfence_vma()</code> xả sạch TLB.`;
+
+  document.getElementById('pgLog').innerHTML = msg;
+  renderPgGrid();
+}
+
+function updatePgMaskUi(mask, hitPages) {
+  document.getElementById('pgMaskHex').textContent = '0x' + (mask >>> 0).toString(16).padStart(8, '0');
+  const bin = (mask >>> 0).toString(2).padStart(32, '0');
+  document.getElementById('pgMaskBin').textContent = bin.match(/.{1,8}/g).join(' ');
+  document.getElementById('pgMaskList').textContent = hitPages.length ? hitPages.join(', ') : '(Không có trang nào bật PTE_A)';
+}
+
+function renderPgGrid() {
+  document.getElementById('pgGrid').innerHTML = pgPages.map((p, i) => `
+    <button onclick="touchPg(${i})" class="p-1.5 rounded-lg border text-left cursor-pointer transition ${p.pteA ? 'bg-[var(--card)] border-[var(--primary)] ring-1 ring-[var(--primary)]' : 'bg-[var(--content)] border-[var(--border)]'}">
+      <div class="flex justify-between font-mono font-bold">
+        <span>P${i}</span>
+        <span class="${p.pteA ? 'text-[var(--primary)]' : 'text-[var(--muted-foreground)]'}">A=${p.pteA}</span>
+      </div>
+      <div class="font-mono ${p.tlb ? 'text-[var(--warning)]' : 'text-[var(--muted-foreground)]'}">${p.tlb ? 'TLB:Hit' : 'TLB:---'}</div>
+    </button>`).join('');
+}
+
+// ==================== TAB 4: QUIZ (24 QUESTIONS) ====================
+const QUIZ_DATA = [
+  // Lab 1
+  { id: 1, cat: 'Lab 1', lvl: 'Cơ bản', q: 'Trong pingpong, nếu scheduler cho tiến trình con chạy trước cha thì kết quả có bị in "pong" trước "ping" không? Tại sao?', a: 'Không. Con gọi read(p2c_pipe[0]) khi pipe rỗng và writeopen == 1 nên ngủ tại sleep(&pi->nread) trong piperead(). Chỉ khi cha ghi 1 byte vào p2c_pipe[1] gọi wakeup(&pi->nread) thì con mới tỉnh để in "received ping" rồi ghi phản hồi sang c2p_pipe.' },
+  { id: 2, cat: 'Lab 1', lvl: 'Trung bình', q: 'Trong primes.c, điều gì xảy ra nếu quên close(p_left[1]) ở dòng 7, hoặc đảo wait(0) lên trước close(p_right[1])?', a: 'Cả hai đều gây DEADLOCK: (1) Quên close(p_left[1]) khiến f->ref của đầu ghi vẫn > 0 (writeopen=1) nên read() không bao giờ trả về EOF 0; (2) Đảo wait(0) trước close(p_right[1]) làm cha chờ con thoát trong khi con chờ cha đóng pipe để nhận EOF.' },
+  { id: 3, cat: 'Lab 1', lvl: 'Nâng cao', q: 'Tại sao primes chạy tới 280 lại sát ngưỡng NPROC = 64 hơn là NOFILE = 16?', a: 'Mỗi tầng primes đóng FD thừa nên chỉ giữ tối đa FD 0..5 (6/16 slot NOFILE). Nhưng mọi cha phải wait(0) đến khi cuối chuỗi thoát, nên 59 số nguyên tố <= 280 + tiến trình cuối + main + init + sh = 63 tiến trình đồng thời — chỉ cách trần NPROC = 64 đúng 1 slot!' },
+  { id: 4, cat: 'Lab 1', lvl: 'Trung bình', q: 'Nếu chạy "cp a a" hoặc bỏ cờ O_TRUNC trong user/cp.c thì chuyện gì xảy ra?', a: '(1) Chạy "cp a a" làm file a bị xóa trắng về 0 byte vì open(dst, O_WRONLY|O_CREATE|O_TRUNC) chạy itrunc(ip) trước khi read(src). (2) Bỏ O_TRUNC khiến khi chép file ngắn đè lên file dài hơn sẽ để lại phần đuôi dữ liệu cũ.' },
+  { id: 5, cat: 'Lab 1', lvl: 'Nâng cao', q: 'So sánh cách quản lý FD & bộ nhớ khi đệ quy giữa tree.c (Quang) và du.c (Minh) — và điểm lệch với Report_1 mục 3.3?', a: 'tree.c đọc hết st.size vào malloc() và close(fd) NGAY trước khi đệ quy nên không bao giờ cạn NOFILE=16. du.c giữ f mở suốt đệ quy và cấp char buffer[512] trên stack nên chạm NOFILE=16 ở ~13 tầng và tràn USERSTACK=8KB ở ~14 tầng. Report_1 mục 3.3 ghi gộp cả hai kiểm tra sizeof(buffer), nhưng thực tế chỉ du.c làm vậy.' },
+  { id: 6, cat: 'Lab 1', lvl: 'Trung bình', q: 'Trong tree.c, tại sao phải cấp newprefix = malloc(strlen(prefix) + 8) và lọc mảng ents trước khi in?', a: '(1) "│   " gồm ký tự UTF-8 "│" (3 bytes) + 3 space + null = 7 bytes nên phải cấp +8 (chứ không phải +5). (2) Phải lọc bỏ inum==0, ".", ".." và lọc -d trước để biết chính xác phần tử cuối (i == n - 1) mới vẽ đúng nhánh "└── ".' },
+  { id: 7, cat: 'Lab 1', lvl: 'Trung bình', q: 'Trong diff.c, biến got trong readline() và con trỏ p trong struct src dùng để làm gì?', a: 'got phân biệt dòng trống "\\n" (len=0, got=1 -> trả 0) với EOF (got=0 -> trả -1). Còn struct src lưu con trỏ p tới phần còn lại của dòng "-e ..." để nextline() tách từng dòng logic tại chuỗi literal "\\n" (vì echo và sh của xv6 không xử lý -e và dấu ").' },
+
+  // Lab 2
+  { id: 8, cat: 'Lab 2', lvl: 'Cơ bản', q: 'Khi usertrap() nhận scause == 8, tại sao bắt buộc phải cộng p->trapframe->epc += 4?', a: 'Khi ecall kích hoạt trap, phần cứng lưu đúng địa chỉ của lệnh ecall vào sepc. Lệnh dài 4 bytes; phải cộng 4 để khi sret quay về user space thì CPU chạy lệnh kế tiếp, tránh lặp lại ecall vô hạn.' },
+  { id: 9, cat: 'Lab 2', lvl: 'Trung bình', q: 'Tại sao "trace 2147483647 grep ..." in ra "syscall trace -> 0" và "syscall exec -> 3", nhưng KHÔNG BAO GIỜ in "syscall exit"?', a: 'trace() ghi trace_mask xong vẫn return về syscall() nên in ngay ở vòng hiện tại; exec() giữ nguyên struct proc nên không mất trace_mask. Riêng sys_exit() gọi exit() -> sched() chuyển tiến trình khác và không bao giờ return về syscall() (nên đoạn if ở kernel/syscall.c:176 không được chạy).' },
+  { id: 10, cat: 'Lab 2', lvl: 'Trung bình', q: 'Trong syscall() của kernel/syscall.c, tại sao phải ép kiểu (int)p->trapframe->a0 và dùng designated initializer cho syscall_names[]?', a: 'trapframe->a0 kiểu uint64, ép (int) tránh lỗi biên dịch -Werror=format với %d và hiển thị chuẩn giá trị âm như -1. Designated initializer [SYS_xxx] = "..." giúp chỉ số mảng khớp tuyệt đối với mã syscall và phần tử trống mặc định là NULL.' },
+  { id: 11, cat: 'Lab 2', lvl: 'Cơ bản', q: 'Tại sao trong user/user.h phải có forward declaration "struct sysinfo;" và "struct ptreeinfo;"?', a: 'Vì nhiều file trong user/ include user/user.h mà không include kernel/sysinfo.h hay kernel/ptree.h. Thiếu forward declaration, compiler sẽ báo lỗi scope cho các hàm nhận con trỏ struct này.' },
+  { id: 12, cat: 'Lab 2', lvl: 'Nâng cao', q: 'Trong sysinfo và ptree, tại sao kernel KHÔNG được dereference thẳng con trỏ user truyền vào, và copyout() bảo vệ như thế nào?', a: 'Trong kernel, satp đang trỏ tới kernel pagetable (không chứa trang user) và con trỏ user có thể là NULL hoặc >= MAXVA. copyout() kiểm tra va0 >= MAXVA rồi gọi walk() bằng phần mềm kiểm tra đủ PTE_V | PTE_U | PTE_W trước khi memmove xuống trang vật lý.' },
+  { id: 13, cat: 'Lab 2', lvl: 'Nâng cao', q: 'Trong get_ptree(), giải thích thứ tự khóa wait_lock -> p->lock, việc nhả khóa trước copyout(), và chốt chặn ở dòng 765!', a: '(1) Đọc p->parent phải giữ wait_lock và phải lấy TRƯỚC p->lock giống wait()/exit() để tránh deadlock AB-BA. (2) Chép dữ liệu ra biến stack info rồi nhả spinlock trước copyout() giúp giảm lock contention và tránh giữ spinlock qua thao tác dịch địa chỉ/có thể ngủ ở HĐH thực. (3) Dù Pha 1 đã đếm count <= max, giữa 2 pha CPU khác có thể fork() thêm (TOCTOU) nên dòng 765 kiểm tra lại if(written >= max) return -1;.' },
+  { id: 14, cat: 'Lab 2', lvl: 'Trung bình', q: 'Trong user/pstree.c, tại sao khai báo static struct ptreeinfo procs[64] ở ngoài main() và is_root() cần kiểm tra 2 điều kiện?', a: 'Đặt static đưa mảng 64*40=2560B vào BSS tránh tràn stack 4096B. is_root() kiểm tra ppid == 0 HOẶC không tìm thấy cha trong mảng procs để tiến trình vừa mồ côi giữa thời điểm snapshot vẫn hiển thị làm root chứ không bị sót khỏi cây.' },
+
+  // Lab 3
+  { id: 15, cat: 'Lab 3', lvl: 'Cơ bản', q: 'Trong RISC-V Sv39, giải thích ý nghĩa 39 bit địa chỉ ảo, lý do có 512 mục mỗi bảng trang và vì sao MAXVA = 1L << 38?', a: 'Sv39 dùng 9 bit L2 (38..30) + 9 bit L1 (29..21) + 9 bit L0 (20..12) + 12 bit offset (11..0). Mỗi bảng trang 4096B chứa 512 PTE x 8B (2^9=512). MAXVA = 1L << 38 bỏ bit 38 để tránh quy tắc sign-extension sang các bit 63..39 của Sv39.' },
+  { id: 16, cat: 'Lab 3', lvl: 'Trung bình', q: 'Trong ugetpid / USYSCALL (4.1), điều gì xảy ra nếu truyền do_free = 1 trong proc_freepagetable(), hoặc quên uvmunmap(USYSCALL)?', a: 'Nếu do_free = 1: (1) exec() hủy oldpagetable sau khi map cùng p->usyscall sang bảng trang mới → giải phóng mất trang đang dùng (Use-After-Free); (2) freeproc() đã gọi kfree(p->usyscall) → bị giải phóng 2 lần (double-free panic). Nếu quên uvmunmap(USYSCALL): freewalk() gặp lá còn PTE_V sẽ panic("freewalk: leaf").' },
+  { id: 17, cat: 'Lab 3', lvl: 'Cơ bản', q: 'So với getpid() truyền thống, ugetpid() bỏ qua được những chi phí gì và vì sao cần quyền PTE_R | PTE_U?', a: 'ugetpid() đọc thẳng struct usyscall tại địa chỉ USYSCALL ở U-mode (1 lệnh load), bỏ qua ecall, lưu/khôi phục 31 thanh ghi ở trapframe và đổi satp 2 lần. Cần PTE_U để user đọc được và cấm PTE_W để user không tự sửa PID của mình.' },
+  { id: 18, cat: 'Lab 3', lvl: 'Trung bình', q: 'Giải thích vai trò của 3 trang trên cùng (255.511.509..511) và trang 0.0.2 trong output vmprint() của tiến trình init?', a: '0.0.2 (0x07, V|R|W, tắt U) là Stack Guard Page bắt lỗi tràn stack. 255.511.509 (0x13, V|R|U) là USYSCALL. 255.511.510 (0x07, tắt U) là TRAPFRAME chỉ S-mode ghi. 255.511.511 (0x0b, V|R|X, tắt U) là TRAMPOLINE ánh xạ cùng địa chỉ ở cả user & kernel để chạy uservec trước khi đổi satp.' },
+  { id: 19, cat: 'Lab 3', lvl: 'Trung bình', q: 'Khi viết vmprint_walk() theo mẫu freewalk(), cần chú ý điều kiện dừng và cạm bẫy gì?', a: 'Phải xóa bỏ lệnh pagetable[i] = 0 và kfree() kẻo hủy sạch bảng trang của init lúc boot! Ngoài ra chỉ đệ quy khi (pte & (PTE_R|PTE_W|PTE_X)) == 0; nếu đệ quy nhầm vào trang lá sẽ đọc rác hoặc kernel page fault.' },
+  { id: 20, cat: 'Lab 3', lvl: 'Nâng cao', q: 'Nêu đủ 4 chốt chặn phòng thủ trong sys_pgaccess() (kernel/sysproc.c:74-106) và tại sao phải kiểm tra tất cả chúng?', a: '(1) 0 <= len <= 32 để khớp 32-bit bitmask; (2) page_va >= MAXVA trước walk() tránh panic("walk"); (3) walk(..., 0) với alloc=0 tránh cấp phát bảng trang rỗng; (4) kiểm tra (*pte & PTE_U) và dùng 1U << i để user không dò trang hệ thống và tránh UB khi i=31.' },
+  { id: 21, cat: 'Lab 3', lvl: 'Nâng cao', q: 'Vì sao sys_pgaccess() phải gọi sfence_vma() sau khi xóa bit PTE_A? Và vì sao pgaccess_test phải gọi pgaccess() 2 lần?', a: 'Xóa PTE_A trong RAM không tự xóa mục tương ứng trong TLB; nếu TLB hit lần sau, phần cứng có thể không đi walk RAM nên không bật lại PTE_A. sfence_vma() xả sạch TLB. pgaccess_test gọi lần 1 để xóa sạch bit PTE_A mà malloc/sbrk vừa vô tình bật trước khi đo thực.' },
+
+  // Cross-Lab
+  { id: 22, cat: 'Cross', lvl: 'Liên kết', q: '[Cross-Lab] Khi một tiến trình gọi fork(), fork() tương tác với những thành phần nào của cả 3 Lab?', a: 'Lab 1: filedup() tăng f->ref trên ofile[0..NOFILE-1] để cha-con dùng chung pipe/file; đặt trapframe->a0 = 0 cho con. Lab 2: copy trace_mask sang con và gán np->parent dưới wait_lock. Lab 3: allocproc() cấp riêng np->usyscall cho PID mới + proc_pagetable() map USYSCALL, rồi uvmcopy() nhân bản trang 0..sz.' },
+  { id: 23, cat: 'Cross', lvl: 'Liên kết', q: '[Cross-Lab] Lệnh exec() giữ lại gì và thay thế gì xét trên tài nguyên của Lab 1, Lab 2, Lab 3?', a: 'Lab 1: Giữ nguyên p->ofile[] (nên shell redirect/pipe hoạt động xuyên exec). Lab 2: Giữ nguyên struct proc nên trace_mask không mất (trace grep chạy được). Lab 3: Tạo mới bảng trang, map lại CÙNG trang p->usyscall, gỡ bảng cũ với do_free=0, và gọi vmprint() nếu pid==1.' },
+  { id: 24, cat: 'Cross', lvl: 'Liên kết', q: '[Cross-Lab] Vì sao cả piperead (Lab 1), sysinfo/ptree (Lab 2), và pgaccess (Lab 3) đều phải đi qua copyout()?', a: 'Vì trong S-mode, thanh ghi satp đang trỏ vào bảng trang kernel (không ánh xạ vùng nhớ user) và địa chỉ user không đáng tin cậy. copyout() đi bộ bảng trang tiến trình qua walk(), xác nhận đủ PTE_V | PTE_U | PTE_W rồi mới memmove xuống trang vật lý đích.' }
+];
+
+let quizFilter = 'ALL';
+let quizIdx = 0;
+let quizMastered = new Set();
+
+function getFilteredQuiz() {
+  if (quizFilter === 'ALL') return QUIZ_DATA;
+  if (quizFilter === 'WEAK') return QUIZ_DATA.filter(q => !quizMastered.has(q.id));
+  return QUIZ_DATA.filter(q => q.cat === quizFilter);
+}
+
+function setQuizFilter(f) {
+  quizFilter = f;
+  quizIdx = 0;
+  renderQuiz(false);
+}
+
+function prevQuiz() {
+  const list = getFilteredQuiz();
+  if (!list.length) return;
+  quizIdx = (quizIdx - 1 + list.length) % list.length;
+  renderQuiz(false);
+}
+
+function nextQuiz() {
+  const list = getFilteredQuiz();
+  if (!list.length) return;
+  quizIdx = (quizIdx + 1) % list.length;
+  renderQuiz(false);
+}
+
+function randomQuiz() {
+  const list = getFilteredQuiz();
+  if (!list.length) return;
+  if (list.length > 1) {
+    let nxt;
+    do { nxt = Math.floor(Math.random() * list.length); } while (nxt === quizIdx);
+    quizIdx = nxt;
+  }
+  renderQuiz(false);
+}
+
+function toggleQuizAnswer() {
+  const box = document.getElementById('quizAnswerBox');
+  const hidden = box.classList.contains('hidden');
+  box.classList.toggle('hidden');
+  document.getElementById('quizRevealBtn').textContent = hidden ? 'Ẩn đáp án' : 'Hiện đáp án';
+}
+
+function markQuiz(ok) {
+  const list = getFilteredQuiz();
+  if (!list.length) return;
+  const item = list[quizIdx];
+  if (ok) quizMastered.add(item.id);
+  else quizMastered.delete(item.id);
+  const newList = getFilteredQuiz();
+  if (quizIdx >= newList.length) quizIdx = Math.max(0, newList.length - 1);
+  renderQuiz(false);
+}
+
+function renderQuiz(keepOpen) {
+  document.querySelectorAll('.qfilter').forEach(b => {
+    const on = b.dataset.f === quizFilter;
+    b.className = `qfilter px-2.5 py-1 rounded border cursor-pointer ${on ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)] font-semibold' : 'bg-[var(--content)] border-[var(--border)]'}`;
+  });
+
+  const mCount = quizMastered.size;
+  document.getElementById('hdrMastered').textContent = mCount;
+  document.getElementById('quizMasteredTxt').textContent = `${mCount} / ${QUIZ_DATA.length}`;
+  document.getElementById('quizProgressBar').style.width = `${(mCount / QUIZ_DATA.length) * 100}%`;
+
+  const list = getFilteredQuiz();
+  document.getElementById('quizFilterCount').textContent = `Đang hiển thị ${list.length} câu`;
+
+  if (!keepOpen) {
+    document.getElementById('quizAnswerBox').classList.add('hidden');
+    document.getElementById('quizRevealBtn').textContent = 'Hiện đáp án';
+  }
+
+  if (!list.length) {
+    document.getElementById('quizCatBadge').textContent = 'Hoàn thành';
+    document.getElementById('quizLevelBadge').textContent = 'Xuất sắc';
+    document.getElementById('quizIndexTxt').textContent = '0 / 0';
+    document.getElementById('quizQuestion').textContent = '🎉 Bạn đã đánh dấu nắm vững toàn bộ 24 câu! Hãy chuyển sang bộ lọc "Tất cả" để rà soát lại bất kỳ lúc nào.';
+    document.getElementById('quizAnswer').textContent = '';
+    return;
+  }
+
+  const item = list[quizIdx];
+  document.getElementById('quizCatBadge').textContent = item.cat + (quizMastered.has(item.id) ? ' · ✓ Đã vững' : '');
+  document.getElementById('quizLevelBadge').textContent = item.lvl;
+  document.getElementById('quizIndexTxt').textContent = `Câu ${quizIdx + 1} / ${list.length} (#${item.id})`;
+  document.getElementById('quizQuestion').textContent = item.q;
+  document.getElementById('quizAnswer').textContent = item.a;
+}
+
+function escapeHtml(str) {
+  return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+// ==================== INIT ALL ====================
+switchTab('lab1');
+resetPrimes();
+renderTreeVsDu();
+runDiffSim();
+renderMaskChips();
+resetTrap();
+runPtreeSim();
+renderFlagCheckboxes();
+updateSv39();
+renderUsyscall();
+renderPgGrid();
+updatePgMaskUi(0, []);
+renderQuiz(false);
+</script>
+</body>
+</html>
